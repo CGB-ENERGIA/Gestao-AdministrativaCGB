@@ -157,6 +157,7 @@ textarea { min-height: 70px; resize: vertical; }
 .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kpis.k2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .sol-res .kpi-n { font-size: 24px; }
 .kpi { text-align: left; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 12px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(43,42,42,.06); }
 button.kpi:hover { border-color: var(--accent); }
 .kpi-n { font-family: var(--display); font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -2466,6 +2467,20 @@ const ccNome = cod => state.ccNomes[cod] || "";
 const ccRot = cod => cod ? cod + (ccNome(cod) ? " · " + ccNome(cod) : "") : "";
 const funcOficiais = () => (state.rm.meta && state.rm.meta.funcoes) || [];
 const ativosTxt = n => n ? `${n} ${n === 1 ? "ativo" : "ativos"}` : "sem ativos";
+/* ===== Centro de custo automático pelo setor e CT =====
+   Regra: 2.CT.final do setor (planilha de colaboradores do RM, 14/12/2026). GERE e SPOT têm código fixo (e CT fixo).
+   Entra na sugestão automática que já existe (ccAutoSug/ccAuto), que só preenche campo vazio ou já automático. */
+const CC_FINAL = { GOMAN: "05", PROJETO: "05", ALMOXARIFADO: "32", ADM: "30", "ADM - PCD": "30", FROTA: "31", SESMT: "33", SESMIT: "33", PODA: "09", GSTC: "01" };
+const CC_FIXO = { GERE: ["169", "2.169.04"], SPOT: ["170", "2.170.05"] };
+const CC_VALIDOS = new Set(["2.127.01", "2.127.02", "2.127.03", "2.127.05", "2.127.06", "2.127.07", "2.127.08", "2.127.09", "2.127.10", "2.127.11", "2.127.12", "2.127.30", "2.127.31", "2.127.32", "2.127.33",
+  "2.169.01", "2.169.02", "2.169.03", "2.169.04", "2.169.05", "2.169.06", "2.169.07", "2.169.09", "2.169.10", "2.169.12", "2.169.30", "2.169.31", "2.169.32", "2.169.33",
+  "2.170.05", "2.170.07", "2.170.30", "2.170.33"]);
+function ccDoSetor(setor, ct) {
+  const s = String(setor || "").trim().toUpperCase(); if (!s) return null;
+  if (CC_FIXO[s]) return { ct: CC_FIXO[s][0], cc: CC_FIXO[s][1] };
+  const f = CC_FINAL[s], cc = f && ct ? `2.${ct}.${f}` : "";
+  return cc && CC_VALIDOS.has(cc) ? { ct, cc } : null;
+}
 let FUNC_TODAS = [];
 function listaFuncoes() {
   const fa = (state.rm.meta && state.rm.meta.funcAtivos) || {};
@@ -2502,8 +2517,12 @@ function ccAutoSug(funcao, setor, ct) {
   if (!F && !S) return "";
   const cont = {};
   [...TODOS(), ...VAGAS()].forEach(x => { const c = String(x.ccusto || "").trim(); if (x.ct === ct && F && norm(x.funcao) === F && (!S || norm(x.setor) === S) && /^2\.\d{3}\.\d{2}$/.test(c)) cont[c] = (cont[c] || 0) + 1; });
+  // A regra do setor manda (planilha do RM); no GSTC, que usa .01 a .03, vale antes o que já foi usado na mesma função
+  const reg = ccDoSetor(setor, ct), gstc = String(setor || "").trim().toUpperCase() === "GSTC";
+  if (reg && !gstc) return reg.cc;
   const hist = Object.entries(cont).sort((a, b) => b[1] - a[1])[0];
   if (hist) return hist[0];
+  if (reg) return reg.cc;
   const pelo = sugerirCC(setor, ct); if (pelo) return pelo;
   for (const k of Object.keys(CC_SUG)) if (F.includes(k) && ccInfo(`2.${ct}.${CC_SUG[k]}`)) return `2.${ct}.${CC_SUG[k]}`;
   const r = listaCC().filter(([, v]) => v.ct === ct && (v.funcoes || []).some(f => norm(f) === F)).sort((a, b) => b[1].n - a[1].n)[0];
@@ -2513,10 +2532,12 @@ function ccAuto(p) {
   const cc = document.getElementById(p + "cc"); if (!cc) return;
   if (cc.value.trim() && cc.value.trim() !== (cc.dataset.auto || "")) return;
   const v = id => (document.getElementById(p + id)?.value || "").trim();
+  const fx = CC_FIXO[v("setor").toUpperCase()], ctEl = document.getElementById(p + "ct");   // GERE e SPOT: o CT acompanha o código fixo
+  if (fx && ctEl && ctEl.value !== fx[0]) { ctEl.value = fx[0]; if (typeof pkSyncCombo === "function") pkSyncCombo(ctEl); }
   const s = ccAutoSug(v("funcao"), v("setor"), v("ct"));
   cc.value = s; cc.dataset.auto = s;
   cc.classList.toggle("cc-auto", !!s);
-  cc.title = s ? `Preenchido automaticamente${ccNome(s) ? " (" + ccNome(s) + ")" : ""}. Pode trocar se precisar.` : "";
+  cc.title = s ? `Preenchido automaticamente${v("setor") ? " pelo setor " + v("setor").toUpperCase() : ""}${ccNome(s) ? " (" + ccNome(s) + ")" : ""}. Pode trocar se precisar.` : "";
   if (typeof pkSyncCombo === "function") pkSyncCombo(cc);
   if (p === "nv-" && typeof lerNovo === "function") lerNovo();
 }
@@ -2803,15 +2824,43 @@ function vInicio() {
   const admRM = state.rm.pronto ? and.filter(c => admitidoRM(c)) : [];
   const dataTxt = `${["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"][new Date(HOJE + "T12:00").getDay()]}, ${brL(HOJE)}`;
   if (state.role === "sol") {
+    // Início do solicitante: tudo o que está pendente com as vagas dele e as visões do que ele pediu (o Painel geral é só do RH)
     const porFase = FASES.map(f => ({ f, n: and.filter(c => { const a = etapaAtual(c); return a.k && faseDe(a.k) === f; }).length }));
     const max = Math.max(1, ...porFase.map(x => x.n), pronto.length);
-    return head(`${dataTxt}. Acompanhe as suas vagas e em que fase estão os seus candidatos.`, podeVaga() ? `<button class="btn primary" data-acao="abrir-vaga-ini">${ico("vagas")}Abrir vaga</button>` : "") +
-      `<div class="kpis k4">${cartaoIni(ab.length, "Vagas abertas", ab.filter(v => !and.some(c => norm(c.funcao) === norm(v.funcao) && c.base === v.base)).length + " sem candidato", "acao", 'data-nav="vagas"')}${cartaoIni(and.length, "Candidatos em processo", "das suas vagas", "", 'data-nav="candidatos"')}${cartaoIni(pronto.length, "Prontos para admissão", "todas as etapas concluídas", "", 'data-goto="candidatos" data-gchip="pronto"')}${cartaoIni([...state.fin.values()].filter(visivel).filter(c => c.situacao === "concluido" && (c.dataFim || "").slice(0, 7) === HOJE.slice(0, 7)).length, "Contratados no mês", "concluídos em " + mesNome(+HOJE.slice(5, 7) - 1).toLowerCase(), "", 'data-nav="historico"')}</div>
+    const temCand = v => and.some(c => norm(c.funcao) === norm(v.funcao) && c.base === v.base);
+    const semCand = ab.filter(v => !temCand(v)).sort((a, b) => (a.data || "").localeCompare(b.data || ""));
+    const rpFalta = and.filter(c => c.etapas?.req?.rpEnv && c.etapas.req.s !== "ok" && !c.etapas.req.rpAss);
+    const parSol = and.filter(c => (paradoHa(c) ?? 0) > PARADO && etapaAtual(c).tipo !== "pronto" && etapaAtual(c).tipo !== "nok").sort((a, b) => (paradoHa(b) ?? 0) - (paradoHa(a) ?? 0));
+    const ents = entrevistasDe(state.pessoa);
+    const pend = [
+      ...rpFalta.map(c => itemIni(c, "Assinar a RP", "p-crit")),
+      ...ents.filter(x => x.v.d === HOJE).map(x => itemIni(x.c, "Entrevista hoje" + (x.v.hora ? " · " + esc(x.v.hora) : ""), "p-info")),
+      ...nok.map(c => itemIni(c, "Reprovado: " + ENOME[etapaAtual(c).k], "p-crit")),
+      ...semCand.map(v => `<button class="ini-it" data-nav="vagas"><span class="ini-av v">${ico("vagas")}</span><span class="ini-tx"><b>${esc(v.funcao)}</b><small>${esc(baseNome(v.base))} · CT ${esc(v.ct)} · aberta há ${dias(v.data) ?? "—"} dias</small></span><span class="pill p-warn">Vaga sem candidato</span></button>`),
+      ...parSol.map(c => itemIni(c, "Parado há " + paradoHa(c) + " dias", "p-warn")),
+      ...pronto.map(c => itemIni(c, "Pronto para admissão", "p-ok"))];
+    const fin = [...state.fin.values()].filter(visivel), ano = HOJE.slice(0, 4);
+    const contrAno = fin.filter(c => c.situacao === "concluido" && (c.dataFim || "").startsWith(ano)).length;
+    const cancAno = fin.filter(c => c.situacao === "cancelado" && (c.dataFim || "").startsWith(ano)).length;
+    const fechAno = vs.filter(v => v.status === "fechada" && (v.fechadaEm || v.data || "").startsWith(ano)).length;
+    const meses = Array.from({ length: 6 }, (_, i) => { const d = new Date(+HOJE.slice(0, 4), +HOJE.slice(5, 7) - 6 + i, 1); return iso(d).slice(0, 7); });
+    const porMes = meses.map(m => ({ m, n: fin.filter(c => c.situacao === "concluido" && (c.dataFim || "").startsWith(m)).length }));
+    const maxM = Math.max(1, ...porMes.map(x => x.n));
+    const emProc = and.slice().sort((a, b) => (paradoHa(b) ?? 0) - (paradoHa(a) ?? 0));
+    return head(`${dataTxt}. O que está pendente com as suas vagas e como estão as suas solicitações.`, podeVaga() ? `<button class="btn primary" data-acao="abrir-vaga-ini">${ico("vagas")}Abrir vaga</button>` : "") +
+      `<div class="kpis k4">${cartaoIni(pend.length, "Pendências", rpFalta.length ? rpFalta.length + " RP para assinar" : "com as suas vagas", pend.length ? "alerta" : "", 'data-rolar="sol-pend"')}${cartaoIni(ab.length, "Vagas abertas", semCand.length + " sem candidato", "acao", 'data-nav="vagas"')}${cartaoIni(and.length, "Candidatos em processo", parSol.length + " parado" + (parSol.length === 1 ? "" : "s") + " há mais de " + PARADO + " dias", "", 'data-nav="candidatos"')}${cartaoIni(fin.filter(c => c.situacao === "concluido" && (c.dataFim || "").slice(0, 7) === HOJE.slice(0, 7)).length, "Contratados no mês", "concluídos em " + mesNome(+HOJE.slice(5, 7) - 1).toLowerCase(), "", 'data-nav="historico"')}</div>
       ${blocoRPsSol()}
-      ${blocoEntrevistas(entrevistasDe(state.pessoa), "Suas entrevistas", "Nenhuma entrevista marcada com você.")}
+      <div class="grid12"><section class="panel c7" id="sol-pend"><div class="phd"><h3>Suas pendências</h3><span class="muted sm">${pend.length ? pend.length + " em ordem de prioridade" : ""}</span></div>
+        ${listaIni(pend.slice(0, 12), "Nada pendente com as suas vagas.")}${pend.length > 12 ? `<button class="link" data-nav="candidatos">Ver mais ${pend.length - 12}</button>` : ""}</section>
+        <section class="panel c5"><div class="phd"><h3>Seus candidatos por fase</h3></div><div class="hbars">${porFase.map(x => `<button class="hbar" data-goto="candidatos"><span class="hbar-rot">${x.f.n}</span><span class="trilho"><span class="fill" style="width:${x.n / max * 100}%"></span></span><span class="hbar-v">${x.n}</span></button>`).join("")}<button class="hbar" data-goto="candidatos" data-gchip="pronto"><span class="hbar-rot">Pronto para admissão</span><span class="trilho"><span class="fill ok" style="width:${pronto.length / max * 100}%"></span></span><span class="hbar-v">${pronto.length}</span></button></div></section></div>
+      ${ents.length ? blocoEntrevistas(ents, "Suas entrevistas", "") : ""}
       <div class="grid12"><section class="panel c7"><div class="phd"><h3>Suas vagas abertas</h3><button class="link" data-nav="vagas">Ver todas</button></div>
-        ${listaIni(ab.sort((a, b) => (a.data || "").localeCompare(b.data || "")).slice(0, 8).map(v => { const n = and.filter(c => norm(c.funcao) === norm(v.funcao) && c.base === v.base).length; return `<button class="ini-it" data-nav="vagas"><span class="ini-av v">${ico("vagas")}</span><span class="ini-tx"><b>${esc(v.funcao)}</b><small>${esc(baseNome(v.base))} · CT ${esc(v.ct)} · aberta há ${dias(v.data) ?? "—"} dias</small></span><span class="pill ${n ? "p-ok" : "p-crit"}">${n ? n + " candidato" + (n > 1 ? "s" : "") : "Sem candidato"}</span></button>`; }), "Nenhuma vaga aberta no seu nome.")}</section>
-        <section class="panel c5"><div class="phd"><h3>Seus candidatos por fase</h3></div><div class="hbars">${porFase.map(x => `<button class="hbar" data-goto="candidatos"><span class="hbar-rot">${x.f.n}</span><span class="trilho"><span class="fill" style="width:${x.n / max * 100}%"></span></span><span class="hbar-v">${x.n}</span></button>`).join("")}<button class="hbar" data-goto="candidatos" data-gchip="pronto"><span class="hbar-rot">Pronto para admissão</span><span class="trilho"><span class="fill ok" style="width:${pronto.length / max * 100}%"></span></span><span class="hbar-v">${pronto.length}</span></button></div></section></div>`;
+        ${listaIni(ab.slice().sort((a, b) => (a.data || "").localeCompare(b.data || "")).slice(0, 8).map(v => { const n = and.filter(c => norm(c.funcao) === norm(v.funcao) && c.base === v.base).length; return `<button class="ini-it" data-nav="vagas"><span class="ini-av v">${ico("vagas")}</span><span class="ini-tx"><b>${esc(v.funcao)}</b><small>${esc(baseNome(v.base))} · CT ${esc(v.ct)} · aberta há ${dias(v.data) ?? "—"} dias</small></span><span class="pill ${n ? "p-ok" : "p-crit"}">${n ? n + " candidato" + (n > 1 ? "s" : "") : "Sem candidato"}</span></button>`; }), "Nenhuma vaga aberta no seu nome.")}</section>
+        <section class="panel c5"><div class="phd"><h3>Suas solicitações em ${ano}</h3><button class="link" data-nav="historico">Histórico</button></div>
+          <div class="kpis k2 sol-res">${cartaoIni(fechAno, "Vagas fechadas", "no ano", "", 'data-nav="vagas"')}${cartaoIni(contrAno, "Contratados", "no ano", "", 'data-nav="historico"')}${cartaoIni(cancAno, "Cancelados", "no ano", "", 'data-nav="historico"')}${cartaoIni(ab.length, "Vagas abertas", "agora", "", 'data-nav="vagas"')}</div>
+          <div class="phd" style="margin-top:14px"><h3 style="font-size:14px">Contratados por mês</h3></div><div class="hbars">${porMes.map(x => `<div class="hbar"><span class="hbar-rot">${mesNome(+x.m.slice(5, 7) - 1)}</span><span class="trilho"><span class="fill ok" style="width:${x.n / maxM * 100}%"></span></span><span class="hbar-v">${x.n}</span></div>`).join("")}</div></section></div>
+      <section class="panel"><div class="phd"><h3>Seus candidatos em processo</h3><button class="link" data-nav="candidatos">Ver todos</button></div>
+        ${emProc.length ? `<div class="table-wrap"><table><thead><tr><th>Candidato</th><th>Função</th><th>Base</th><th>Etapa atual</th><th class="n">Sem movimento</th></tr></thead><tbody>${emProc.slice(0, 12).map(c => { const [r, cl] = rotuloAtual(c), p = paradoHa(c); return `<tr data-abrir="${c.id}" style="cursor:pointer"><td><b>${esc(c.nome)}</b></td><td>${esc(c.funcao)}</td><td>${esc(baseNome(c.base))}</td><td><span class="pill ${cl}">${esc(r)}</span></td><td class="n">${p == null ? "—" : p + " dia" + (p === 1 ? "" : "s")}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">Nenhum candidato em processo nas suas vagas.</div>`}</section>`;
   }
   if (state.role === "ges") {
     const fin = [...state.fin.values()], mes = HOJE.slice(0, 7), conc = fin.filter(c => c.situacao === "concluido" && (c.dataFim || "").startsWith(mes)).length;
@@ -4452,7 +4501,7 @@ const MENU = [
   ["Registro", [["historico", "Histórico", "Contratados e cancelados, por mês"], ["banco", "Banco de talentos", "Processos guardados para retomar"], ["extrair", "Banco de dados", "Extraia qualquer base, com filtros"], ["dados", "Integração RM", "Conferência com o RM, padrões e planilha"], ["lixeira", "Lixeira", "Excluídos nos últimos 30 dias, com opção de restaurar"], ["links", "Links de inscrição", "Gere links de cadastro e veja as inscrições"]]],
 ];
 // O gestor solicitante não vê Integração RM (dados e configurações do RH)
-const telaPermitida = k => (k !== "novo" || pode()) && !((k === "dados" || k === "extrair") && state.role === "sol") && (k !== "demandas" || state.role === "rh") && (k !== "lixeira" || podeRestrita()) && (k !== "links" || state.role === "rh");
+const telaPermitida = k => (k !== "painel" || state.role !== "sol") && (k !== "novo" || pode()) && !((k === "dados" || k === "extrair") && state.role === "sol") && (k !== "demandas" || state.role === "rh") && (k !== "lixeira" || podeRestrita()) && (k !== "links" || state.role === "rh");
 const TELA = Object.fromEntries(MENU.flatMap(([g, its]) => its.map(([k, n, d]) => [k, { n, d, g }])));
 function contadores() {
   const and = ANDAMENTO().filter(visivel);
@@ -5026,6 +5075,7 @@ function fichaVaga(v) {
     <div class="phd"><h3>${esc(v.funcao)} · ${esc(baseNome(v.base))}</h3><button class="link" data-acao="fv-fecha">Fechar ficha</button></div>
     <div class="fv-dados">${[["CT", v.ct], ["Solicitante", v.solicitante || "—"], ["Setor", v.setor || "—"], ["Aberta em", br(v.data) + (v.status === "aberta" && d != null ? ` · ${d} dias` : "")], ["Situação", v.status === "aberta" ? "Aberta" : "Fechada" + (v.fechadaEm ? " em " + br(v.fechadaEm) : "")]].map(([k, x]) => `<div><span>${k}</span><b>${esc(x)}</b></div>`).join("")}</div>
     ${v.obs ? `<p class="muted sm" style="margin:6px 0 0"><b>Observação:</b> ${esc(v.obs)}</p>` : ""}
+    ${indSecao(v)}
     <div class="fv-sec"><h4>Vinculado a esta vaga <span class="count">${lig.length}</span></h4><p class="muted sm">Quando a contratação desta pessoa for concluída, a vaga fecha sozinha.</p>
       ${lig.length ? lig.map(c => linha(c, ed && c.situacao === "andamento" ? `<button class="btn sm" data-fvdesv="${c.id}">Desvincular</button>` : `<span class="pill ${SIT[c.situacao]?.[1] || ""}">${esc(SIT[c.situacao]?.[0] || c.situacao)}</span>`)).join("") : `<div class="empty sm">Ninguém vinculado ainda. Vincule uma das pessoas abaixo ou clique em Indicar.</div>`}</div>
     <div class="fv-sec"><h4>Também em processo para ${esc(v.funcao)} em ${esc(baseNome(v.base))} <span class="count">${conc.length}</span></h4><p class="muted sm">Mesma função e base, da mais adiantada para a menos. Quem já está ligado a outra vaga aparece indicado.</p>
@@ -5070,7 +5120,7 @@ function vVagas() {
   ${barraFiltros("v", ativosV, camposV, vs.length, totalV, "Vagas")}
   <div class="panel">
     ${vs.length ? `<div class="table-wrap"><table><thead><tr><th>Aberta em</th><th>CT</th><th>Função</th><th>Base</th><th>Solicitante</th><th>Setor</th><th class="n">Candidatos</th><th>Situação</th><th></th></tr></thead><tbody>
-      ${pgV.itens.map(v => { const cs = cand(v), d = dias(v.data); return `<tr class="vg-row${state.vagaSel === v.id ? " sel" : ""}" data-fvrow="${esc(v.id)}"><td>${br(v.data)}${v.status === "aberta" && d != null ? ` <span class="dias ${d > 30 ? "late" : ""}">${d} d</span>` : ""}</td><td>${esc(v.ct)}</td><td><button class="link fv-abre" data-fvabre="${v.id}" title="Ver a vaga e quem está concorrendo"><b>${esc(v.funcao)}</b></button>${v.obs ? `<div class="muted sm">${esc(v.obs)}</div>` : ""}</td><td>${esc(baseNome(v.base))}</td><td>${esc(v.solicitante)}</td><td>${esc(v.setor)}${etiquetasArea(v).filter(t => t !== String(v.setor || "").toUpperCase()).map(t => `<div class="muted sm">${esc(t)}</div>`).join("")}</td>
+      ${pgV.itens.map(v => { const cs = cand(v), d = dias(v.data); return `<tr class="vg-row${state.vagaSel === v.id ? " sel" : ""}" data-fvrow="${esc(v.id)}"><td>${br(v.data)}${v.status === "aberta" && d != null ? ` <span class="dias ${d > 30 ? "late" : ""}">${d} d</span>` : ""}</td><td>${esc(v.ct)}</td><td><button class="link fv-abre" data-fvabre="${v.id}" title="Ver a vaga e quem está concorrendo"><b>${esc(v.funcao)}</b></button>${indPend(v) ? ` <span class="pill p-info" title="Indicações aguardando cadastro">${indPend(v)} indicado${indPend(v) > 1 ? "s" : ""}</span>` : ""}${v.obs ? `<div class="muted sm">${esc(v.obs)}</div>` : ""}</td><td>${esc(baseNome(v.base))}</td><td>${esc(v.solicitante)}</td><td>${esc(v.setor)}${etiquetasArea(v).filter(t => t !== String(v.setor || "").toUpperCase()).map(t => `<div class="muted sm">${esc(t)}</div>`).join("")}</td>
         <td class="n">${v.status === "aberta" && lig(v) ? `<button class="link" data-abrir="${lig(v).id}" title="Candidato vinculado a esta vaga">${esc(lig(v).nome.split(" ")[0])} ✓</button><div class="muted sm">${cs.length} no total</div>` : v.status === "aberta" ? (cs.length ? `<button class="link" data-candfiltro="${esc(v.funcao)}|${esc(v.base)}">${cs.length}</button>` : `<span class="pill p-crit">0</span>`) : "—"}</td>
         <td>${v.status === "aberta" ? `<span class="pill p-acc">Aberta</span>` : `<span class="pill p-ok">Fechada</span>${v.fechadaEm ? ` <span class="muted sm">${br(v.fechadaEm)}</span>` : ""}${v.preenchidaPor && getCand(v.preenchidaPor) ? `<div class="sm"><button class="link" data-abrir="${v.preenchidaPor}">${esc(getCand(v.preenchidaPor).nome)}</button>${v.fechadaAuto ? ` <span class="muted">(automático: ${esc(v.fechadaAuto)})</span>` : ""}</div>` : v.obsFech ? `<div class="muted sm">${esc(v.obsFech)}</div>` : ""}`}</td>
         <td><div class="actions nowrap">${v.status === "aberta" && pode() ? `<button class="btn sm" data-indicar="${v.id}">Indicar</button>` : ""}${podeVaga() ? `<button type="button" class="btn sm ic" data-vgedit="${esc(v.id)}" title="Editar vaga" aria-label="Editar vaga de ${esc(v.funcao)} em ${esc(baseNome(v.base))}">${ico("editar")}</button>` : ""}${pode() ? `<button type="button" class="btn sm ic dl${vagaLigada(v) ? " off" : ""}" data-vgdel="${esc(v.id)}" ${vagaLigada(v) ? 'aria-disabled="true"' : ""} title="${vagaLigada(v) ? "Não dá para remover: a vaga está ligada a um candidato" : "Remover vaga"}" aria-label="Remover vaga de ${esc(v.funcao)} em ${esc(baseNome(v.base))}">${ico("lixo")}</button>` : ""}${maisMenu([
@@ -5079,6 +5129,19 @@ function vVagas() {
           podeVaga() ? ((v.status === "aberta" ? `<button role="menuitem" data-fechavaga="${v.id}">Fechar vaga</button>` : `<button role="menuitem" data-reabrevaga="${v.id}">Reabrir vaga</button>`) + `<button role="menuitem" data-dupvaga="${v.id}">Duplicar vaga</button>`) : ""])}</div></td></tr>`; }).join("")}
     </tbody></table></div>${pgV.nav}` : `<div class="empty">Nenhuma vaga com esses filtros.</div>`}
   </div>`;
+}
+/* ===== Indicações de candidatos para a vaga (o solicitante indica; o RH cadastra) =====
+   Ficam dentro da própria vaga (campo "indicados"), que o solicitante já pode gravar: nada muda nas permissões. */
+const indLinha = () => `<div class="form-grid ind-l"><label>Nome<input type="text" data-ind="nome" maxlength="100" placeholder="Nome completo"></label><label>Telefone<input type="tel" data-ind="tel" maxlength="30" placeholder="(98) 9 9999-9999"></label><label class="s2">Observação<input type="text" data-ind="obs" maxlength="200" placeholder="Ex.: já trabalhou como eletricista, tem CNH"></label></div>`;
+function indLer(raiz) { return [...(raiz || document).querySelectorAll(".ind-l")].map(l => { const g = k => (l.querySelector(`[data-ind="${k}"]`)?.value || "").trim(); return { nome: g("nome").replace(/\s+/g, " ").toUpperCase(), tel: g("tel"), obs: g("obs") }; }).filter(x => x.nome); }
+const indNovo = x => ({ id: novoId("i"), ...x, em: HOJE, por: (window.CT_ACESSO && window.CT_ACESSO.nome) || state.pessoa || "" });
+const indPend = v => (v.indicados || []).filter(x => !x.cand).length;
+function indSecao(v) {
+  const L = v.indicados || [], dono = state.role !== "sol" || visivel(v), podeAdd = v.status === "aberta" && podeVaga() && dono;
+  if (!L.length && !podeAdd) return "";
+  return `<div class="fv-sec"><h4>Indicados para esta vaga <span class="count">${L.length}</span></h4><p class="muted sm">${pode() ? "Pessoas indicadas pelo solicitante. Cadastre para entrar no processo." : "O RH recebe as suas indicações e faz o cadastro."}</p>
+    ${L.map(x => { const c = x.cand && getCand(x.cand); return `<div class="fv-q"><span><b>${esc(x.nome)}</b></span><span class="muted sm">${[x.tel, x.obs, "indicado em " + br(x.em) + (x.por ? " por " + esc(x.por) : "")].filter(Boolean).map((t, i, a) => i === a.length - 1 ? t : esc(t)).join(" · ")}</span>${x.cand ? (c ? `<button class="link" data-abrir="${esc(x.cand)}">Cadastrado</button>` : `<span class="pill p-ok">Cadastrado</span>`) : pode() && v.status === "aberta" ? `<button class="btn sm primary" data-indcad="${esc(v.id)}|${esc(x.id)}">Cadastrar como candidato</button>` : podeAdd ? `<span class="pill p-warn">Aguardando o RH</span> <button class="btn sm" data-indrem="${esc(v.id)}|${esc(x.id)}">Remover</button>` : `<span class="pill p-warn">Aguardando o RH</span>`}</div>`; }).join("")}
+    ${podeAdd ? `<div id="ind-add-${esc(v.id)}">${indLinha()}</div><div class="actions"><button class="btn sm" data-indadd="${esc(v.id)}">Indicar</button></div>` : ""}</div>`;
 }
 function formVaga(v, dup) {
   const ed = !!v, src = v || dup || null, p = src ? (src.solicitante || "") : (state.role === "sol" ? state.pessoa : "");
@@ -5096,6 +5159,7 @@ function formVaga(v, dup) {
     <label>Data da solicitação<input type="date" id="fv-data" value="${ed ? esc(v.data || HOJE) : HOJE}"></label>
     <label class="s3">Observação <small>requisitos, preferência de cidade</small><input type="text" id="fv-obs" placeholder="Ex.: residir em Santa Inês ou Bacabal; ter CNH" value="${x("obs")}"></label>
   </div>
+  ${ed ? "" : `<div class="fv-sec ind-sec"><h4>Indicar candidatos <small class="muted" style="font-weight:500">opcional</small></h4><p class="muted sm">Se você já conhece alguém para esta vaga, informe aqui. O RH recebe a indicação junto com a vaga e faz o cadastro.</p><div id="ind-linhas">${indLinha()}</div><button type="button" class="link" data-indmais="1">+ Indicar mais uma pessoa</button></div>`}
   <div class="actions"><button class="btn primary" type="submit">${ed ? "Salvar alterações" : dup ? "Criar cópia da vaga" : "Abrir vaga"}</button><span class="muted sm">${ed ? "As mudanças valem só para esta vaga." : dup ? `Cópia da vaga de ${esc(dup.funcao)} aberta em ${br(dup.data)}: tudo igual, só a data da solicitação muda (hoje, ou a que você escolher).` : "Cada unidade vira uma vaga, fechada uma a uma conforme as contratações."}</span></div></form>`;
 }
 
@@ -5880,6 +5944,7 @@ async function salvarNovo() {
   if (anexos.length) c.anexos = anexos;
   const lidos = (n.auto || []).length, pIA = (n.ia || []).length;
   salvarCand(c, "Candidato cadastrado" + (n.vagaId ? " e vinculado à vaga" : "") + (meta ? " com currículo" : "") + (anexos.length ? ` e ${anexos.length} documento(s)` : "") + (lidos || pIA ? ` (${[lidos ? `${lidos} campos lidos do currículo` : "", pIA ? `${pIA} completados pela IA` : ""].filter(Boolean).join(", ")}; conferidos)` : ""));
+  if (n.indRef) { const [vid, iid] = n.indRef.split("|"), vg = state.vagas.get(vid); if (vg && (vg.indicados || []).some(y => y.id === iid)) salvarVaga({ ...vg, indicados: vg.indicados.map(y => y.id === iid ? { ...y, cand: id } : y) }); }   // indicação vira candidato
   if (cv && cv.preview) URL.revokeObjectURL(cv.preview);
   state.salvando = false; state.cv = null; state.novo = null; state.anexosNovo = []; state.filtro.chip = "todos";
   toast(`${c.nome.split(" ")[0]} cadastrado${meta ? " com o currículo" : ""}. Lance as etapas.`);
@@ -6368,6 +6433,14 @@ document.addEventListener("click", e => {
   if (d.fvabre) { state.vagaSel = d.fvabre; render(); setTimeout(() => document.getElementById("fichavaga")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); return; }
   if (d.fvvinc) { const c = getCand(d.fvvinc), v = state.vagas.get(state.vagaSel); if (!c || !v) return; salvarCand(aplicarSemCNH({ ...c, vagaId: v.id, vagaAuto: false }, v), `Vinculado à vaga de ${v.funcao} em ${baseNome(v.base)} (CT ${v.ct}, ${v.solicitante || "sem solicitante"}, aberta em ${br(v.data)})`, { atualizadoEm: c.atualizadoEm }); toast(`${c.nome} vinculado a esta vaga.`); render(); return; }
   if (d.fvdesv) { const c = getCand(d.fvdesv), v = state.vagas.get(state.vagaSel); if (!c || !confirm(`Desvincular ${c.nome} desta vaga? A pessoa continua no processo.`)) return; const x = { ...c }; delete x.vagaId; delete x.vagaAuto; salvarCand(x, `Desvinculado da vaga de ${v ? v.funcao + " em " + baseNome(v.base) : "—"}`, { atualizadoEm: c.atualizadoEm }); toast("Desvinculado."); render(); return; }
+  if (d.indmais) { const box = document.getElementById("ind-linhas"); if (box && box.querySelectorAll(".ind-l").length < 10) box.insertAdjacentHTML("beforeend", indLinha()); return; }
+  if (d.indadd) { const v = state.vagas.get(d.indadd), box = document.getElementById("ind-add-" + d.indadd); if (!v || !box || !podeVaga()) return; const L = indLer(box); if (!L.length) { toast("Informe o nome de quem você quer indicar."); return; }
+    salvarVaga({ ...v, indicados: [...(v.indicados || []), ...L.map(indNovo)] }); toast("Indicação enviada ao RH."); render(); return; }
+  if (d.indrem) { const [vid, iid] = d.indrem.split("|"), v = state.vagas.get(vid); if (!v || !podeVaga()) return; const x = (v.indicados || []).find(y => y.id === iid); if (!x || x.cand || !confirm(`Remover a indicação de ${x.nome}?`)) return;
+    const L = v.indicados.filter(y => y.id !== iid), nv = { ...v, indicados: L }; if (!L.length) delete nv.indicados; salvarVaga(nv); toast("Indicação removida."); render(); return; }
+  if (d.indcad) { const [vid, iid] = d.indcad.split("|"), v = state.vagas.get(vid), x = v && (v.indicados || []).find(y => y.id === iid); if (!x || !pode()) return;
+    state.novo = { nome: x.nome, telefone: x.tel || "", ct: v.ct || "127", funcao: v.funcao, base: v.base, solicitante: v.solicitante, setor: v.setor, ccusto: v.ccusto, motivo: MOTIVOS.includes(v.motivo) ? v.motivo : "SUBSTITUIÇÃO", vagaId: v.id, obs: [x.obs, "Indicado por " + (x.por || v.solicitante)].filter(Boolean).join(" · "), data: HOJE, indRef: vid + "|" + iid };
+    return ir("novo"); }
   if (d.indicar) { const v = state.vagas.get(d.indicar); state.novo = { nome: "", ct: v.ct || "127", funcao: v.funcao, base: v.base, solicitante: v.solicitante, setor: v.setor, ccusto: v.ccusto, motivo: MOTIVOS.includes(v.motivo) ? v.motivo : "SUBSTITUIÇÃO", vagaId: v.id, obs: "", data: HOJE }; return ir("novo"); }
   if (d.dupvaga) { if (!podeVaga() || !state.vagas.get(d.dupvaga)) return; state.dupVaga = d.dupvaga; state.novaVaga = true; state.editVaga = null; state.vagaSel = null; render(); setTimeout(() => { const f = document.getElementById("form-vaga"); if (f) { f.scrollIntoView({ behavior: "smooth", block: "start" }); document.getElementById("fv-data")?.focus(); } }, 60); return; }
   if (d.fechavaga) { const v = state.vagas.get(d.fechavaga); if (!v) return; comDesfazer(`Vaga de ${v.funcao} (${baseNome(v.base)}) fechada.`, () => salvarVaga({ ...v, status: "fechada", fechadaEm: HOJE, obsFech: "Fechada manualmente" })); return; }
@@ -6566,11 +6639,13 @@ document.addEventListener("submit", e => {
     if (!g("fv-funcao").trim() || !g("fv-base")) { toast("Preencha função e base."); return; }
     if (state.role !== "sol" && !solNaLista(g("fv-sol"))) { toast(`"${g("fv-sol")}" não está na lista de solicitantes. Escolha um nome da lista (a lista é editada em Integração RM).`); return; }
     if (!baseValida(g("fv-ct"), g("fv-base"))) { toast(`O CT ${g("fv-ct")} não atua em ${g("fv-base")}. Escolha outra base ou outro CT.`); return; }
+    const inds = indLer(document.getElementById("form-vaga")).map(indNovo);
     for (let i = 0; i < qtd; i++) {
       const v = { id: novoId("v"), ct: g("fv-ct"), data: g("fv-data") || HOJE, funcao: up(g("fv-funcao")), solicitante: up(g("fv-sol")), setor: up(g("fv-setor")), ccusto: up(g("fv-cc")), base: g("fv-base"), motivo: g("fv-motivo"), status: "aberta", obs: g("fv-obs").trim(), origem: "site" };
+      if (i === 0 && inds.length) v.indicados = inds;
       salvarVaga(v);
     }
-    state.novaVaga = false; state.dupVaga = null; state.vf.st = "aberta"; toast(`${qtd} vaga(s) aberta(s).`); render();
+    state.novaVaga = false; state.dupVaga = null; state.vf.st = "aberta"; toast(`${qtd} vaga(s) aberta(s)` + (inds.length ? ` com ${inds.length} indicação(ões)` : "") + "."); render();
   }
   if (e.target.id === "form-editar") {
     if (!podeRestrita()) { toast(AVISO_RESTRITA); return; }
