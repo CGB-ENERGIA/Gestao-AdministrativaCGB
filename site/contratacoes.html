@@ -1852,7 +1852,17 @@ function setEtapa(c, k, patch, silencioso) {
     return concluir(c2, txt + " · contratação concluída automaticamente", v.d);
   }
   salvarCand(c2, txt, mA);
+  // Automação: Cadastro recebido (link) → Análise interna pendente, uma vez por conclusão e só se a análise ainda estiver vazia
+  if (k === "link" && v?.s === "ok" && antes.s !== "ok") autoAnaliseInterna(c.id, silencioso);
   if (!silencioso && v?.s === "nok") toast(k === "ta" && (v.rt || 0) < RT_MAX ? `${ENOME[k]}: reprovado. Se o candidato for refazer, agende o reteste ${(v.rt || 0) + 1} (restam ${RT_MAX - (v.rt || 0)}); senão, encerre o processo.` : `${ENOME[k]}: ${rotSt(k, "nok").toLowerCase()}. Use "Encerrar como reprovado" para fechar o processo.`);
+}
+function autoAnaliseInterna(id, silencioso) {
+  const c = getCand(id); if (!c) return;
+  const j = c.etapas?.jur;
+  if (j && (j.s || j.t || j.d)) return;   // já preenchida ou concluída: não mexe
+  const nv = { s: "pend", d: HOJE, t: "Enviar planilha para matriz", auto: "link" };
+  salvarCand({ ...c, etapas: { ...(c.etapas || {}), jur: nv } }, `${ENOME.jur}: pendente (Enviar planilha para matriz) · automático ao receber o cadastro`, metaAlt("et", "jur", j, nv));
+  if (!silencioso) toast("Cadastro recebido. A Análise interna ficou pendente: enviar planilha para matriz.");
 }
 // Qual vaga um candidato sem vínculo preenche: 1º mesmo CT e solicitante; 2º mesmo CT. Sem CT igual, não fecha nenhuma.
 const mesmoSol = (a, b) => { const x = norm(a), y = norm(b); return !!(x && y && (x.includes(y) || y.includes(x))); };
