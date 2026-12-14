@@ -1758,7 +1758,9 @@ function salvarCand(c, txt, extra) {
   agendar();
   return gravar("candidatos", c.id, o);
 }
-function reabrirVaga(v) { const x = { ...v, status: "aberta" }; ["fechadaEm", "obsFech", "preenchidaPor", "fechadaAuto", "revisada", "fechadaInteg"].forEach(k => delete x[k]); return salvarVaga(x); }
+function reabrirVaga(v) { const x = { ...v, status: "aberta" }; ["fechadaEm", "obsFech", "preenchidaPor", "fechadaAuto", "revisada", "fechadaInteg", "suspensaEm", "motSusp", "suspensaPor"].forEach(k => delete x[k]); return salvarVaga(x); }
+// Vaga suspensa: parada por um tempo (não conta como aberta, não recebe candidato automático); pode ser reativada ou fechada
+const sitVaga = v => v.status === "aberta" ? "Aberta" : v.status === "suspensa" ? "Suspensa" : "Fechada";
 const vagaLigada = v => [...state.cand.values(), ...state.fin.values()].some(c => c.vagaId === v.id || (v.preenchidaPor && c.id === v.preenchidaPor));
 function salvarVaga(v) { state.vagas.set(v.id, v); agendar(); return gravar("vagas", v.id, limpa(v)); }
 const novoId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -4570,7 +4572,7 @@ function cmdCand(c, toks) {
   return { g: "Candidatos", ico: "candidatos", t: marcar(c.nome, toks), sub: [c.funcao, baseNome(c.base), c.ct ? "CT " + c.ct : ""].filter(Boolean).map(esc).join(" · "), dir: `${sit}${et ? " · " + esc(et) : ""}`, ir: () => { guardarRecente("c", c.id); abrirCand(c.id); } };
 }
 function cmdVaga(v, toks) {
-  return { g: "Vagas", ico: "vagas", t: marcar(v.funcao || "Vaga", toks), sub: [baseNome(v.base), v.ct ? "CT " + v.ct : "", v.solicitante].filter(Boolean).map(esc).join(" · "), dir: v.status === "aberta" ? `Aberta${dias(v.data) != null ? " há " + dias(v.data) + " d" : ""}` : "Fechada", ir: () => { guardarRecente("v", v.id); state.vf = { ...state.vf, st: v.status === "aberta" ? "aberta" : "fechada", base: v.base || "", q: v.funcao || "" }; ir("vagas"); } };
+  return { g: "Vagas", ico: "vagas", t: marcar(v.funcao || "Vaga", toks), sub: [baseNome(v.base), v.ct ? "CT " + v.ct : "", v.solicitante].filter(Boolean).map(esc).join(" · "), dir: v.status === "aberta" ? `Aberta${dias(v.data) != null ? " há " + dias(v.data) + " d" : ""}` : sitVaga(v), ir: () => { guardarRecente("v", v.id); state.vf = { ...state.vf, st: v.status === "aberta" || v.status === "suspensa" ? v.status : "fechada", base: v.base || "", q: v.funcao || "" }; ir("vagas"); } };
 }
 function abrirCand(id) { const c = getCand(id); if (!c) return; if (c.situacao === "banco") return ir("banco", c.id); if (state.cand.has(c.id)) { if (c.situacao === "suspenso") state.filtro.chip = "suspenso"; return ir("candidatos", c.id); } return ir("historico", c.id); }
 function cmdResultados() {
@@ -5073,8 +5075,9 @@ function fichaVaga(v) {
       <div class="fv-pa">${extra || ""}</div></div>`; };
   return `<section class="panel fv" id="fichavaga">
     <div class="phd"><h3>${esc(v.funcao)} · ${esc(baseNome(v.base))}</h3><button class="link" data-acao="fv-fecha">Fechar ficha</button></div>
-    <div class="fv-dados">${[["CT", v.ct], ["Solicitante", v.solicitante || "—"], ["Setor", v.setor || "—"], ["Aberta em", br(v.data) + (v.status === "aberta" && d != null ? ` · ${d} dias` : "")], ["Situação", v.status === "aberta" ? "Aberta" : "Fechada" + (v.fechadaEm ? " em " + br(v.fechadaEm) : "")]].map(([k, x]) => `<div><span>${k}</span><b>${esc(x)}</b></div>`).join("")}</div>
+    <div class="fv-dados">${[["CT", v.ct], ["Solicitante", v.solicitante || "—"], ["Setor", v.setor || "—"], ["Aberta em", br(v.data) + (v.status === "aberta" && d != null ? ` · ${d} dias` : "")], ["Situação", v.status === "aberta" ? "Aberta" : v.status === "suspensa" ? "Suspensa" + (v.suspensaEm ? " em " + br(v.suspensaEm) : "") : "Fechada" + (v.fechadaEm ? " em " + br(v.fechadaEm) : "")]].map(([k, x]) => `<div><span>${k}</span><b>${esc(x)}</b></div>`).join("")}</div>
     ${v.obs ? `<p class="muted sm" style="margin:6px 0 0"><b>Observação:</b> ${esc(v.obs)}</p>` : ""}
+    ${v.status === "suspensa" ? `<p class="muted sm" style="margin:6px 0 0"><b>Suspensa</b>${v.suspensaPor ? " por " + esc(v.suspensaPor) : ""}${v.motSusp ? ": " + esc(v.motSusp) : ""}</p>` : ""}
     ${indSecao(v)}
     <div class="fv-sec"><h4>Vinculado a esta vaga <span class="count">${lig.length}</span></h4><p class="muted sm">Quando a contratação desta pessoa for concluída, a vaga fecha sozinha.</p>
       ${lig.length ? lig.map(c => linha(c, ed && c.situacao === "andamento" ? `<button class="btn sm" data-fvdesv="${c.id}">Desvincular</button>` : `<span class="pill ${SIT[c.situacao]?.[1] || ""}">${esc(SIT[c.situacao]?.[0] || c.situacao)}</span>`)).join("") : `<div class="empty sm">Ninguém vinculado ainda. Vincule uma das pessoas abaixo ou clique em Indicar.</div>`}</div>
@@ -5095,10 +5098,10 @@ function vVagas() {
   if (state.role === "sol" && state.pessoa) vs = vs.filter(visivel);
   const totalV = vs.length;
   const passaV = (v, o) => (o === "st" || !f.st || v.status === f.st) && (o === "base" || !f.base || v.base === f.base) && (!f.q || norm(`${v.funcao} ${v.solicitante} ${v.setor} ${v.obs}`).includes(norm(f.q)));
-  const bSt = vs.filter(v => passaV(v, "st")), nAb = bSt.filter(v => v.status === "aberta").length, nFe = bSt.length - nAb, bBs = vs.filter(v => passaV(v, "base"));
-  const cardsV = cartaoF("data-vst", "aberta", "Vagas abertas", nAb, "", f.st === "aberta") + cartaoF("data-vst", "fechada", "Vagas fechadas", nFe, "", f.st === "fechada") + cartaoF("data-vst", "", "Todas as vagas", bSt.length, "", f.st === "");
+  const bSt = vs.filter(v => passaV(v, "st")), nAb = bSt.filter(v => v.status === "aberta").length, nSu = bSt.filter(v => v.status === "suspensa").length, nFe = bSt.length - nAb - nSu, bBs = vs.filter(v => passaV(v, "base"));
+  const cardsV = cartaoF("data-vst", "aberta", "Vagas abertas", nAb, "", f.st === "aberta") + (nSu || f.st === "suspensa" ? cartaoF("data-vst", "suspensa", "Vagas suspensas", nSu, "", f.st === "suspensa") : "") + cartaoF("data-vst", "fechada", "Vagas fechadas", nFe, "", f.st === "fechada") + cartaoF("data-vst", "", "Todas as vagas", bSt.length, "", f.st === "");
   const camposV = `<label>Buscar<input type="search" id="vf-q" list="dl-vsol" autocomplete="off" placeholder="Função, solicitante, setor" value="${esc(f.q)}"><datalist id="dl-vsol">${[...new Map(VAGAS().filter(v => v.solicitante).map(v => [norm(v.solicitante), v.solicitante])).values()].sort((a, b) => a.localeCompare(b)).map(n => `<option value="${esc(n)}">`).join("")}</datalist></label>
-    <label>Situação<select id="vf-st"><option value="">Todas (${bSt.length})</option>${optF("aberta", "Abertas", nAb, f.st)}${optF("fechada", "Fechadas", nFe, f.st)}</select></label>
+    <label>Situação<select id="vf-st"><option value="">Todas (${bSt.length})</option>${optF("aberta", "Abertas", nAb, f.st)}${optF("suspensa", "Suspensas", nSu, f.st)}${optF("fechada", "Fechadas", nFe, f.st)}</select></label>
     <label>Base<select id="vf-base"><option value="">Todas (${bBs.length})</option>${BASES.map(b => optF(b, baseNome(b), bBs.filter(v => v.base === b).length, f.base)).join("")}</select></label>`;
   const ativosV = [f.st && ["st", "Situação: " + (f.st === "aberta" ? "abertas" : "fechadas")], f.base && ["base", "Base: " + baseNome(f.base)], f.q && ["q", `Busca: “${f.q}”`]].filter(Boolean);
   vs = vs.filter(v => passaV(v));
@@ -5122,11 +5125,11 @@ function vVagas() {
     ${vs.length ? `<div class="table-wrap"><table><thead><tr><th>Aberta em</th><th>CT</th><th>Função</th><th>Base</th><th>Solicitante</th><th>Setor</th><th class="n">Candidatos</th><th>Situação</th><th></th></tr></thead><tbody>
       ${pgV.itens.map(v => { const cs = cand(v), d = dias(v.data); return `<tr class="vg-row${state.vagaSel === v.id ? " sel" : ""}" data-fvrow="${esc(v.id)}"><td>${br(v.data)}${v.status === "aberta" && d != null ? ` <span class="dias ${d > 30 ? "late" : ""}">${d} d</span>` : ""}</td><td>${esc(v.ct)}</td><td><button class="link fv-abre" data-fvabre="${v.id}" title="Ver a vaga e quem está concorrendo"><b>${esc(v.funcao)}</b></button>${indPend(v) ? ` <span class="pill p-info" title="Indicações aguardando cadastro">${indPend(v)} indicado${indPend(v) > 1 ? "s" : ""}</span>` : ""}${v.obs ? `<div class="muted sm">${esc(v.obs)}</div>` : ""}</td><td>${esc(baseNome(v.base))}</td><td>${esc(v.solicitante)}</td><td>${esc(v.setor)}${etiquetasArea(v).filter(t => t !== String(v.setor || "").toUpperCase()).map(t => `<div class="muted sm">${esc(t)}</div>`).join("")}</td>
         <td class="n">${v.status === "aberta" && lig(v) ? `<button class="link" data-abrir="${lig(v).id}" title="Candidato vinculado a esta vaga">${esc(lig(v).nome.split(" ")[0])} ✓</button><div class="muted sm">${cs.length} no total</div>` : v.status === "aberta" ? (cs.length ? `<button class="link" data-candfiltro="${esc(v.funcao)}|${esc(v.base)}">${cs.length}</button>` : `<span class="pill p-crit">0</span>`) : "—"}</td>
-        <td>${v.status === "aberta" ? `<span class="pill p-acc">Aberta</span>` : `<span class="pill p-ok">Fechada</span>${v.fechadaEm ? ` <span class="muted sm">${br(v.fechadaEm)}</span>` : ""}${v.preenchidaPor && getCand(v.preenchidaPor) ? `<div class="sm"><button class="link" data-abrir="${v.preenchidaPor}">${esc(getCand(v.preenchidaPor).nome)}</button>${v.fechadaAuto ? ` <span class="muted">(automático: ${esc(v.fechadaAuto)})</span>` : ""}</div>` : v.obsFech ? `<div class="muted sm">${esc(v.obsFech)}</div>` : ""}`}</td>
+        <td>${v.status === "aberta" ? `<span class="pill p-acc">Aberta</span>` : v.status === "suspensa" ? `<span class="pill p-warn">Suspensa</span>${v.suspensaEm ? ` <span class="muted sm">${br(v.suspensaEm)}</span>` : ""}${v.motSusp ? `<div class="muted sm">${esc(v.motSusp)}</div>` : ""}` : `<span class="pill p-ok">Fechada</span>${v.fechadaEm ? ` <span class="muted sm">${br(v.fechadaEm)}</span>` : ""}${v.preenchidaPor && getCand(v.preenchidaPor) ? `<div class="sm"><button class="link" data-abrir="${v.preenchidaPor}">${esc(getCand(v.preenchidaPor).nome)}</button>${v.fechadaAuto ? ` <span class="muted">(automático: ${esc(v.fechadaAuto)})</span>` : ""}</div>` : v.obsFech ? `<div class="muted sm">${esc(v.obsFech)}</div>` : ""}`}</td>
         <td><div class="actions nowrap">${v.status === "aberta" && pode() ? `<button class="btn sm" data-indicar="${v.id}">Indicar</button>` : ""}${podeVaga() ? `<button type="button" class="btn sm ic" data-vgedit="${esc(v.id)}" title="Editar vaga" aria-label="Editar vaga de ${esc(v.funcao)} em ${esc(baseNome(v.base))}">${ico("editar")}</button>` : ""}${pode() ? `<button type="button" class="btn sm ic dl${vagaLigada(v) ? " off" : ""}" data-vgdel="${esc(v.id)}" ${vagaLigada(v) ? 'aria-disabled="true"' : ""} title="${vagaLigada(v) ? "Não dá para remover: a vaga está ligada a um candidato" : "Remover vaga"}" aria-label="Remover vaga de ${esc(v.funcao)} em ${esc(baseNome(v.base))}">${ico("lixo")}</button>` : ""}${maisMenu([
           v.status === "aberta" && cs.length ? `<button role="menuitem" data-candfiltro="${esc(v.funcao)}|${esc(v.base)}">Ver os ${cs.length} candidatos</button>` : "",
           v.status === "aberta" && bancoPara(v).length ? `<button role="menuitem" data-bancovaga="${v.id}">Ver ${bancoPara(v).length} no Banco de talentos</button>` : "",
-          podeVaga() ? ((v.status === "aberta" ? `<button role="menuitem" data-fechavaga="${v.id}">Fechar vaga</button>` : `<button role="menuitem" data-reabrevaga="${v.id}">Reabrir vaga</button>`) + `<button role="menuitem" data-dupvaga="${v.id}">Duplicar vaga</button>`) : ""])}</div></td></tr>`; }).join("")}
+          podeVaga() ? ((v.status === "aberta" ? `<button role="menuitem" data-suspvaga="${v.id}">Suspender vaga</button><button role="menuitem" data-fechavaga="${v.id}">Fechar vaga</button>` : v.status === "suspensa" ? `<button role="menuitem" data-reativavaga="${v.id}">Reativar vaga</button><button role="menuitem" data-fechavaga="${v.id}">Fechar vaga</button>` : `<button role="menuitem" data-reabrevaga="${v.id}">Reabrir vaga</button>`) + `<button role="menuitem" data-dupvaga="${v.id}">Duplicar vaga</button>`) : ""])}</div></td></tr>`; }).join("")}
     </tbody></table></div>${pgV.nav}` : `<div class="empty">Nenhuma vaga com esses filtros.</div>`}
   </div>`;
 }
@@ -6101,9 +6104,9 @@ const EXB = {
   vagas: { n: "Vagas", d: "Abertas e fechadas", dataRot: "Solicitação", dataDe: v => v.data,
     linhas: () => VAGAS(),
     cols: [["funcao", "Função", v => v.funcao || ""], ["base", "Base", v => baseNome(v.base)], ["ct", "CT", v => v.ct || ""], ["sol", "Solicitante", v => v.solicitante || ""], ["setor", "Setor", v => v.setor || ""],
-      ["cc", "Centro de custo", v => ccRot(v.ccusto)], ["motivo", "Motivo", v => v.motivo || ""], ["data", "Aberta em", v => brL(v.data)], ["sit", "Situação", v => v.status === "aberta" ? "Aberta" : "Fechada"],
+      ["cc", "Centro de custo", v => ccRot(v.ccusto)], ["motivo", "Motivo", v => v.motivo || ""], ["data", "Aberta em", v => brL(v.data)], ["sit", "Situação", v => sitVaga(v)],
       ["diasab", "Dias aberta", v => v.status === "aberta" ? (dias(v.data) ?? "") : ""], ["vinc", "Candidato vinculado", v => { const c = [...state.cand.values(), ...state.fin.values()].find(x => x.vagaId === v.id); return c ? titulo(c.nome) : ""; }], ["obs", "Observação", v => v.obs || v.observacao || ""]],
-    sits: ["aberta", "fechada"], sitDe: v => v.status === "aberta" ? "aberta" : "fechada", sitRot: { aberta: "Aberta", fechada: "Fechada" } },
+    sits: ["aberta", "suspensa", "fechada"], sitDe: v => v.status === "aberta" || v.status === "suspensa" ? v.status : "fechada", sitRot: { aberta: "Aberta", suspensa: "Suspensa", fechada: "Fechada" } },
   tal: { n: "Banco de talentos", d: "Inscritos das planilhas", dataRot: "Última inscrição", dataDe: p => p.ult,
     linhas: () => talentos(),
     cols: [["nome", "Nome", p => titulo(p.nome)], ["tel", "Telefone", p => p.tel || ""], ["email", "E-mail", p => p.email || ""], ["cidade", "Cidade", p => p.cidade || ""], ["base", "Base mais próxima", p => baseNome(p.base)],
@@ -6443,6 +6446,11 @@ document.addEventListener("click", e => {
     return ir("novo"); }
   if (d.indicar) { const v = state.vagas.get(d.indicar); state.novo = { nome: "", ct: v.ct || "127", funcao: v.funcao, base: v.base, solicitante: v.solicitante, setor: v.setor, ccusto: v.ccusto, motivo: MOTIVOS.includes(v.motivo) ? v.motivo : "SUBSTITUIÇÃO", vagaId: v.id, obs: "", data: HOJE }; return ir("novo"); }
   if (d.dupvaga) { if (!podeVaga() || !state.vagas.get(d.dupvaga)) return; state.dupVaga = d.dupvaga; state.novaVaga = true; state.editVaga = null; state.vagaSel = null; render(); setTimeout(() => { const f = document.getElementById("form-vaga"); if (f) { f.scrollIntoView({ behavior: "smooth", block: "start" }); document.getElementById("fv-data")?.focus(); } }, 60); return; }
+  if (d.suspvaga) { const v = state.vagas.get(d.suspvaga); if (!v || !podeVaga() || v.status !== "aberta") return;
+    const mot = prompt(`Suspender a vaga de ${v.funcao} (${baseNome(v.base)})?\nA vaga sai das abertas até ser reativada. Os candidatos continuam no processo.\n\nMotivo (opcional):`, ""); if (mot === null) return;
+    const x = { ...v, status: "suspensa", suspensaEm: HOJE, suspensaPor: (window.CT_ACESSO && window.CT_ACESSO.nome) || state.pessoa || "" }; if (mot.trim()) x.motSusp = mot.trim().slice(0, 200);
+    comDesfazer(`Vaga de ${v.funcao} (${baseNome(v.base)}) suspensa.`, () => salvarVaga(x)); return; }
+  if (d.reativavaga) { const v = state.vagas.get(d.reativavaga); if (!v || !podeVaga() || v.status !== "suspensa") return; comDesfazer(`Vaga de ${v.funcao} (${baseNome(v.base)}) reativada.`, () => reabrirVaga(v)); return; }
   if (d.fechavaga) { const v = state.vagas.get(d.fechavaga); if (!v) return; comDesfazer(`Vaga de ${v.funcao} (${baseNome(v.base)}) fechada.`, () => salvarVaga({ ...v, status: "fechada", fechadaEm: HOJE, obsFech: "Fechada manualmente" })); return; }
   if (d.reabrevaga) { const v = state.vagas.get(d.reabrevaga); const c = v.preenchidaPor && getCand(v.preenchidaPor); if (c && c.vagaId === v.id) { const x = { ...c }; delete x.vagaId; delete x.vagaAuto; salvarCand(x, `Desvinculado da vaga de ${v.funcao} (${v.solicitante}), que foi reaberta`); } reabrirVaga(v); toast("Vaga reaberta."); return; }
   if (d.fixcad) {
