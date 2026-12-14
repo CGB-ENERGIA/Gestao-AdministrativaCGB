@@ -70,6 +70,12 @@ async function listarLixeira(u) {
 
 export const GET = rota(comLogin(async (_req, q, u) => {
   if (q.get("lixeira")) return listarLixeira(u);
+  // Lista de funções (só os nomes, sem dados de pessoas) para o campo Função de todos, inclusive solicitantes
+  if (q.get("funcoes")) {
+    const r = await consulta(`select distinct upper(trim(dados->>'funcao')) as f from ct_docs
+                                where colecao in ('candidatos', 'vagas') and not removido and coalesce(trim(dados->>'funcao'), '') <> '' order by 1`);
+    return ok({ funcoes: r.map(x => x.f) });
+  }
   const col = q.get("col"); if (!COLECOES.includes(col)) return erro("Coleção inválida.", 400);
   if (q.get("id")) {
     const regra = regraLeitura(nivelDe(u), col);

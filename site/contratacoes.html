@@ -1693,6 +1693,8 @@ async function iniciar() {
   if (!c || !c.use) { state.semDb = true; render(); return; }
   [db, user, downloads, sample, assets] = await Promise.all([c.use("db"), c.use("user"), c.use("downloads"), c.use("sample"), c.use("assets")]);
   if (window.CT_ACESSO) { state.role = window.CT_ACESSO.papel; state.pessoa = window.CT_ACESSO.pessoa; }
+  // Funções de todas as vagas e candidatos (só os nomes): o solicitante só recebe os registros dele e ficaria sem opções no campo Função
+  fetch("/api/ct-docs?funcoes=1", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(d => { if (d && Array.isArray(d.funcoes)) { FUNC_TODAS = d.funcoes; listasFeitas = ""; agendar(); } }).catch(() => {});
   try {
     state.lixSvc = await c.use("lixeira"); const eqs = await c.use("equipe");
     if (eqs && state.role === "rh") eqs.listar().then(l => { state.equipe = l; agendar(); }).catch(() => {});
@@ -2464,6 +2466,7 @@ const ccNome = cod => state.ccNomes[cod] || "";
 const ccRot = cod => cod ? cod + (ccNome(cod) ? " · " + ccNome(cod) : "") : "";
 const funcOficiais = () => (state.rm.meta && state.rm.meta.funcoes) || [];
 const ativosTxt = n => n ? `${n} ${n === 1 ? "ativo" : "ativos"}` : "sem ativos";
+let FUNC_TODAS = [];
 function listaFuncoes() {
   const fa = (state.rm.meta && state.rm.meta.funcAtivos) || {};
   return funcOficiais().map(f => ({ f, g: familia(f), n: fa[f] || 0 }))
@@ -4654,7 +4657,7 @@ function preencherListas() {
   const fs = listaFuncoes();
   const dlf = $("#dl-funcao");
   if (fs.length) { dlf.dataset.oficial = "1"; dlf.innerHTML = fs.map(x => `<option value="${esc(x.f)}" data-g="${esc(x.g)}" data-n="${ativosTxt(x.n)}">`).join(""); }
-  else { delete dlf.dataset.oficial; dlf.innerHTML = uniq(all.map(c => c.funcao).concat(vs.map(v => v.funcao))).map(x => `<option value="${esc(x)}">`).join(""); }
+  else { delete dlf.dataset.oficial; dlf.innerHTML = uniq(all.map(c => c.funcao).concat(vs.map(v => v.funcao), FUNC_TODAS).map(x => String(x || "").trim().toUpperCase())).map(x => `<option value="${esc(x)}">`).join(""); }
   const cont = {}; all.concat(vs).forEach(x => { const s = String(x.solicitante || "").trim(); if (s) cont[s] = (cont[s] || 0) + 1; });
   const abertas = {}; vs.filter(v => v.status === "aberta").forEach(v => { const s = String(v.solicitante || "").trim(); abertas[s] = (abertas[s] || 0) + 1; });
   const plur = (n, s, p) => n + " " + (n === 1 ? s : p);
