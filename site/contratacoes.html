@@ -1293,7 +1293,7 @@ const baseValida = (ct, b) => BASES.includes(b) && (!BASES_CT[ct] || BASES_CT[ct
 const FILTRO_NS = {
   c: { tela: "candidatos", st: () => state.filtro, vazio: { q: "", chip: "todos", base: "", etapa: "", funcao: "", fase: "", sol: [] }, foco: "cf-q", un: "candidatos" },
   v: { tela: "vagas", st: () => state.vf, vazio: { st: "", base: "", q: "" }, foco: "vf-q", un: "vagas" },
-  h: { tela: "historico", st: () => state.hf, vazio: { q: "", sit: "", base: "", funcao: "", mes: "" }, foco: "hf-q", un: "registros" },
+  h: { tela: "historico", st: () => state.hf, vazio: { q: "", sit: "", base: "", funcao: "", mes: "", de: "", ate: "" }, foco: "hf-q", un: "registros" },
   d: { tela: "demandas", st: () => DMV(), vazio: { chip: "todas", resp: "", q: "" }, foco: "dm-q", un: "demandas" },
 };
 function barraFiltros(ns, ativos, campos, qtd, total, titulo) {
@@ -1594,7 +1594,7 @@ const state = {
   cand: new Map(), fin: new Map(), vagas: new Map(),
   pronto: { a: false, f: false, v: false }, semDb: false,
   view: "inicio", sel: null, marcados: new Set(), filtro: { q: "", chip: "todos", base: "", etapa: "" },
-  hf: { q: "", sit: "", base: "", funcao: "", mes: "" }, vf: { st: "aberta", base: "", q: "" },
+  hf: { q: "", sit: "", base: "", funcao: "", mes: "", de: "", ate: "" }, vf: { st: "aberta", base: "", q: "" },
   role: "sol", pessoa: "",
   novo: null, cancelando: false, editando: false, nomes: {},
 };
@@ -5994,7 +5994,7 @@ function vAgenda() {
 function vHistorico() {
   const f = state.hf;
   const todosH = [...state.fin.values()].filter(visivel);
-  const passaH = (c, o) => (o === "sit" || !f.sit || c.situacao === f.sit) && (o === "base" || !f.base || c.base === f.base) && (o === "mes" || !f.mes || (c.dataFim || "").startsWith(f.mes)) && (!f.q || norm(`${c.nome} ${c.funcao} ${c.solicitante} ${baseNome(c.base)}`).includes(norm(f.q)));
+  const passaH = (c, o) => (o === "sit" || !f.sit || c.situacao === f.sit) && (o === "base" || !f.base || c.base === f.base) && (o === "mes" || ((!f.mes || (c.dataFim || "").startsWith(f.mes)) && (!f.de || (c.dataFim || "").slice(0, 10) >= f.de) && (!f.ate || ((c.dataFim || "").slice(0, 10) && (c.dataFim || "").slice(0, 10) <= f.ate)))) && (!f.q || norm(`${c.nome} ${c.funcao} ${c.solicitante} ${baseNome(c.base)}`).includes(norm(f.q)));
   let cs = todosH.filter(c => passaH(c));
   const hSt = todosH.filter(c => passaH(c, "sit")), hBs = todosH.filter(c => passaH(c, "base")), hMs = todosH.filter(c => passaH(c, "mes"));
   const nCo = hSt.filter(c => c.situacao === "concluido").length, nCa = hSt.length - nCo;
@@ -6005,8 +6005,9 @@ function vHistorico() {
   const camposH = `<label>Buscar<input type="search" id="hf-q" placeholder="Nome, função, solicitante" value="${esc(f.q)}"></label>
     <label>Situação<select id="hf-sit"><option value="">Todas (${hSt.length})</option>${optF("concluido", "Concluídos", nCo, f.sit)}${optF("cancelado", "Cancelados", nCa, f.sit)}</select></label>
     <label>Base<select id="hf-base"><option value="">Todas (${hBs.length})</option>${BASES.map(b => optF(b, baseNome(b), hBs.filter(c => c.base === b).length, f.base)).join("")}</select></label>
-    <label>Mês do encerramento<select id="hf-mes"><option value="">Todos (${hMs.length})</option>${meses.map(m => optF(m, mesNome(+m.slice(5, 7) - 1) + "/" + m.slice(0, 4), hMs.filter(c => (c.dataFim || "").startsWith(m)).length, f.mes)).join("")}</select></label>`;
-  const ativosH = [f.sit && ["sit", "Situação: " + (f.sit === "concluido" ? "concluídos" : "cancelados")], f.base && ["base", "Base: " + baseNome(f.base)], f.mes && ["mes", "Mês: " + mesNome(+f.mes.slice(5, 7) - 1) + "/" + f.mes.slice(0, 4)], f.q && ["q", `Busca: “${f.q}”`]].filter(Boolean);
+    <label>Encerrado de<input type="date" id="hf-de" value="${esc(f.de || "")}"></label>
+    <label>Encerrado até<input type="date" id="hf-ate" value="${esc(f.ate || "")}"></label>${f.mes ? `<label>Mês do encerramento<select id="hf-mes"><option value="">Todos (${hMs.length})</option>${meses.map(m => optF(m, mesNome(+m.slice(5, 7) - 1) + "/" + m.slice(0, 4), hMs.filter(c => (c.dataFim || "").startsWith(m)).length, f.mes)).join("")}</select></label>` : ""}`;
+  const ativosH = [f.sit && ["sit", "Situação: " + (f.sit === "concluido" ? "concluídos" : "cancelados")], f.base && ["base", "Base: " + baseNome(f.base)], f.mes && ["mes", "Mês: " + mesNome(+f.mes.slice(5, 7) - 1) + "/" + f.mes.slice(0, 4)], f.de && ["de", "Encerrado de " + br(f.de)], f.ate && ["ate", "Encerrado até " + br(f.ate)], f.q && ["q", `Busca: “${f.q}”`]].filter(Boolean);
   EXP.h = { B: "hist", titulo: "Histórico", linhas: cs, total: todosH.length, filtros: ativosH.map(a => a[1]) };
   const sel = state.sel && state.fin.get(state.sel);
   const pg = paginar("hist", cs, JSON.stringify(f) + state.role + state.pessoa);
@@ -6412,7 +6413,7 @@ document.addEventListener("click", e => {
   if (d.nav) return ir(d.nav);
   if (d.chipnav) { state.filtro.chip = d.chipnav; state.filtro.etapa = ""; return ir("candidatos"); }
   if (d.etapanav) { const k = Object.keys(ENOME).find(x => ENOME[x] === d.etapanav); state.filtro.chip = "todos"; state.filtro.etapa = k || (d.etapanav.startsWith("Com reprovação") ? "nok" : "pronto"); return ir("candidatos"); }
-  if (d.histmes) { state.hf = { ...state.hf, mes: d.histmes, sit: "concluido" }; return ir("historico", null); }
+  if (d.histmes) { const [ay, am] = d.histmes.split("-").map(Number); state.hf = { ...state.hf, mes: "", de: d.histmes + "-01", ate: d.histmes + "-" + String(new Date(ay, am, 0).getDate()).padStart(2, "0"), sit: "concluido" }; return ir("historico", null); }
   if (d.candfiltro) { const [fn, b] = d.candfiltro.split("|"); state.filtro = { ...state.filtro, chip: "todos", funcao: fn, base: b, etapa: "", q: "" }; return ir("candidatos"); }
   if (d.abrir) { const c = getCand(d.abrir); if (!c) return; if (c.situacao === "banco") return ir("banco", c.id); if (state.cand.has(c.id)) { if (c.situacao === "suspenso") state.filtro.chip = "suspenso"; return ir("candidatos", c.id); } return ir("historico", c.id); }
   if (d.sel) { state.sel = d.sel; state.cancelando = false; state.editando = false; render(); if (innerWidth < 900) document.querySelector(".dupla > section:last-child")?.scrollIntoView({ behavior: "smooth" }); return; }
@@ -6594,8 +6595,8 @@ document.addEventListener("change", e => {
   if (d.obs) { const c = getCand(state.sel); if (!c) return; const v = t.value.trim(); const cur = c.etapas?.[d.obs]; if ((cur?.t || "") === v) return; setEtapa(c, d.obs, cur ? { t: v } : { s: "pend", t: v }); return; }
   if (t.dataset && t.dataset.cfm && t.type === "checkbox") { const p = t.dataset.cfm.indexOf("|"), c = t.dataset.cfm.slice(0, p), k = t.dataset.cfm.slice(p + 1), a = arrF(state.filtro[c]); const rol = document.querySelector(".ex-pn.on .ex-fil"), y = rol ? rol.scrollTop : 0; state.filtro = { ...state.filtro, [c]: t.checked ? [...a.filter(x => x !== k), k] : a.filter(x => x !== k) }; render(); const r2 = document.querySelector(".ex-pn.on .ex-fil"); if (r2) r2.scrollTop = y; return; }
   if (t.dataset && t.dataset.cfsol !== undefined && t.type === "checkbox") { const k = t.dataset.cfsol, a = state.filtro.sol || []; const rol = document.querySelector(".ex-pn.on .ex-fil"), y = rol ? rol.scrollTop : 0; state.filtro = { ...state.filtro, sol: t.checked ? [...a, k] : a.filter(x => x !== k) }; render(); const r2 = document.querySelector(".ex-pn.on .ex-fil"); if (r2) r2.scrollTop = y; return; }
-  const map = { "vf-st": ["vf", "st"], "cf-funcao": ["filtro", "funcao"], "tf-base": ["tf", "base"], "tf-sit": ["tf", "sit"], "tf-prog": ["tf", "prog"], "tf-area": ["tf", "area"], "tf-ano": ["tf", "ano"], "tf-et": ["tf", "et"], "bf-funcao": ["bf", "funcao"], "bf-base": ["bf", "base"], "bf-fase": ["bf", "fase"], "cf-etapa": ["filtro", "etapa"], "cf-base": ["filtro", "base"], "vf-base": ["vf", "base"], "hf-sit": ["hf", "sit"], "hf-base": ["hf", "base"], "hf-mes": ["hf", "mes"] };
-  if (map[t.id]) { state[map[t.id][0]][map[t.id][1]] = t.value; render(); return; }
+  const map = { "vf-st": ["vf", "st"], "cf-funcao": ["filtro", "funcao"], "tf-base": ["tf", "base"], "tf-sit": ["tf", "sit"], "tf-prog": ["tf", "prog"], "tf-area": ["tf", "area"], "tf-ano": ["tf", "ano"], "tf-et": ["tf", "et"], "bf-funcao": ["bf", "funcao"], "bf-base": ["bf", "base"], "bf-fase": ["bf", "fase"], "cf-etapa": ["filtro", "etapa"], "cf-base": ["filtro", "base"], "vf-base": ["vf", "base"], "hf-sit": ["hf", "sit"], "hf-base": ["hf", "base"], "hf-mes": ["hf", "mes"], "hf-de": ["hf", "de"], "hf-ate": ["hf", "ate"] };
+  if (map[t.id]) { state[map[t.id][0]][map[t.id][1]] = t.value; if ((t.id === "hf-de" || t.id === "hf-ate") && state.hf.de && state.hf.ate && state.hf.de > state.hf.ate) { const x = state.hf.de; state.hf.de = state.hf.ate; state.hf.ate = x; } render(); return; }
   if (t.id === "nv-vaga") { const v = state.vagas.get(t.value); lerNovo(); if (v) Object.assign(state.novo, { vagaId: v.id, funcao: v.funcao, base: v.base, solicitante: v.solicitante, setor: v.setor, ccusto: v.ccusto, ct: v.ct || state.novo.ct }); else state.novo.vagaId = ""; render(); return; }
   if (d.rpup) { const f = t.files?.[0]; t.value = ""; const c = getCand(d.rpup); if (f && c) anexarRP(c, f); return; }
   if (t.id === "nv-anx") { const fs = [...(t.files || [])]; t.value = ""; if (fs.length) addAnexosNovo(fs); return; }
