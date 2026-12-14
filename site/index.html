@@ -3018,7 +3018,7 @@ window.addEventListener("beforeunload", e => { if (edPend) { salvarEdicao(); e.p
 function limparDadosLocais(manterRascunho) {
   try { Object.keys(localStorage).filter(k => (k.startsWith("cgb-rascunho-") && k !== manterRascunho) || k === SEXO_KEY || k === BASE_KEY || k === "cgb-exemplo-v2" || k.startsWith("cgb-ct-"))
     .forEach(k => localStorage.removeItem(k)); } catch {}
-  try { sessionStorage.clear(); } catch {}
+  try { Object.keys(sessionStorage).filter(k => k !== "cgb-aba").forEach(k => sessionStorage.removeItem(k)); } catch {}
 }
 
 // ---------- Atualização automática ----------
@@ -3745,7 +3745,7 @@ document.addEventListener("submit", async e => {
   try {
     if (f.id === "form-login") {
       await api("/api/login", "POST", { usuario: document.getElementById("login-usuario").value, senha: document.getElementById("login-senha").value });
-      try { sessionStorage.setItem("cgb-hub", "1"); } catch {}   // depois do login, mostra a tela de ambientes
+      try { sessionStorage.setItem("cgb-hub", "1"); sessionStorage.setItem("cgb-aba", "1"); } catch {}   // depois do login, mostra a tela de ambientes
       location.reload(); return;
     }
     if (f.id === "form-pedido") {
@@ -5673,13 +5673,15 @@ async function iniciar() {
   try {
     const re = await fetch("/api/eu", { cache: "no-store" });
     if (re.status === 401) { state.user = null; render(); return; }
+    // Toda entrada no site começa pelo login e depois pela tela de ambientes; atualizar a página (F5) na mesma aba mantém onde estava
+    { let aba = false; try { aba = sessionStorage.getItem("cgb-aba") === "1"; } catch {} if (!aba) { state.user = null; render(); return; } }
     if (!re.ok) throw new Error("HTTP " + re.status);
     const eu = await re.json();
     state.user = { id: eu.usuario, uid: eu.id, k: eu.usuario, nome: eu.nome, role: eu.perfil, admin: !!eu.admin, modulos: eu.modulos || {}, bases: "todas", chave: eu.chave, trocarSenha: eu.trocar_senha };
     state.role = eu.perfil;
-    { let guardado = null; try { guardado = localStorage.getItem("cgb-modulo-" + eu.usuario); } catch {} state.modulo = modulosDoUsuario().includes("horas") ? "horas" : modulosDoUsuario().includes(guardado) ? guardado : modulosDoUsuario()[0]; }   // Controle de Jornada é a tela principal de quem tem Horas Extras
+    { let guardado = null; try { guardado = localStorage.getItem("cgb-modulo-" + eu.usuario); } catch {} state.modulo = modulosDoUsuario().includes(guardado) ? guardado : modulosDoUsuario().includes("horas") ? "horas" : modulosDoUsuario()[0]; }   // Controle de Jornada é a tela principal de quem tem Horas Extras
     if (!modulosDoUsuario().length && !eu.trocar_senha) { v.innerHTML = `<section class="panel"><h2>Sem acesso</h2><p class="muted" style="margin:0">Seu usuário ainda não tem acesso a nenhum módulo. Peça ao administrador para liberar.</p><div class="actions" style="margin-top:12px"><button class="btn" data-act="sair">Sair</button></div></section>`; return; }
-    { let h = false; try { h = sessionStorage.getItem("cgb-hub") === "1"; sessionStorage.removeItem("cgb-hub"); } catch {} state.hub = h && modulosDoUsuario().length > 0 && !modulosDoUsuario().includes("horas"); } // tela de ambientes logo após o login (para todos)
+    { let h = false; try { h = sessionStorage.getItem("cgb-hub") === "1"; sessionStorage.removeItem("cgb-hub"); } catch {} state.hub = h && modulosDoUsuario().length > 0; } // tela de ambientes logo após o login (para todos)
     state.pessoa = null; // todos os perfis veem todas as bases e equipes
     if (eu.trocar_senha) { render(); return; }
     if (!eu.modulos || !eu.modulos.medidas) { limparDadosLocais(); render(); return; } // sem Gestão Administrativa: não há o que carregar dele
