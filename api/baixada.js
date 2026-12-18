@@ -8,6 +8,7 @@
 // individual, o início do 1º ciclo e cadastram na regra; só o administrador muda os parâmetros.
 import { consulta, rota } from "./_lib/db.js";
 import { comLogin, lerJSON, ok, erro } from "./_lib/auth.js";
+import { negado } from "./_lib/permissoes.js";
 import { calcularSituacaoBaixada, historicoCalculado, escalaDe, retornoEfetivo, somaDias, sobrepoe, dataRefSP, dataValida, br, PARAM_PADRAO } from "./_lib/baixada.js";
 
 const txt = (v, n = 500) => String(v ?? "").trim().slice(0, n);
@@ -17,7 +18,8 @@ const DT = c => `to_char(${c}, 'YYYY-MM-DD')`;
 // Decisão do usuário (04/12/2026): sem restrição por equipe. Todos os perfis veem todos os colaboradores (como nas medidas, decisão de 06/11).
 // O papel continua definindo o que cada um faz: lançar (todos), cadastro na regra e escala (DP e administrador), parâmetros (administrador).
 async function escopoDe(u) {
-  return { papel: u.admin ? "admin" : u.perfil === "dp" ? "rh" : u.perfil, onde: "true", p: [] };
+  const pf = (u.modulos.baixada || {}).perfil || u.perfil;
+  return { papel: u.admin ? "admin" : pf === "dp" ? "rh" : pf, onde: "true", p: [] };
 }
 const pode = (esc, o) => ({
   lancar: ["admin", "rh", "supervisor", "coordenador"].includes(esc.papel),
@@ -71,7 +73,9 @@ const linhaLista = (c, s, prog) => ({
   status: s.status, prog_sit: s.prog_sit, prog_alerta: s.prog_alerta, acao: s.acao, retorno_pendente: !!s.retorno_pendente
 });
 
+const semFolgas = u => !(u.modulos.baixada && u.modulos.baixada.proprio) && negado(u, "medidas.ver");
 export const GET = rota(comLogin(async (_req, q, u) => {
+  if (semFolgas(u)) return erro("Seu acesso não inclui este módulo.", 403);
   const esc = await escopoDe(u), par = await parametros(), hoje = dataRefSP();
   const base = { data_ref: hoje, parametros: par, papel: esc.papel, pode: pode(esc), gestores: await nomesGestores() };
   const chapa = txt(q.get("chapa"), 20);
@@ -89,7 +93,7 @@ export const GET = rota(comLogin(async (_req, q, u) => {
   const chapas = cs.map(c => c.chapa), hm = await historicos(chapas), pm = await programacoes(chapas);
   const lista = cs.map(c => { const prog = (pm.get(c.chapa) || [])[0] || null; return linhaLista(c, calcularSituacaoBaixada(colabDe(c), hm.get(c.chapa) || [], prog, par, hoje), prog); });
   return ok({ ...base, lista });
-}, { modulo: "medidas", perm: "medidas.ver" }));
+}, { modulo: "baixada" }));
 
 // ---------- lançamentos
 async function registrar(u, acao, chapa, alvoId, antes, depois) {
@@ -262,9 +266,10 @@ async function progAtiva(id, esc) {
 }
 
 export const POST = rota(comLogin(async (request, _q, u) => {
+  if (semFolgas(u)) return erro("Seu acesso não inclui este módulo.", 403);
   const c = await lerJSON(request);
   if (!c || typeof c.acao !== "string" || !Object.hasOwn(ACOES, c.acao)) return erro("Ação inválida.");
   const esc = await escopoDe(u);
   if (!pode(esc).lancar) return erro("Seu perfil não lança no Controle de Folgas.", 403);
   return ACOES[c.acao](c, u, esc, await parametros(), dataRefSP());
-}, { modulo: "medidas", perm: "medidas.ver" }));
+}, { modulo: "baixada" }));

@@ -45,7 +45,7 @@ export const ipDe = request => (request.headers.get("x-forwarded-for") || "").sp
 const CAMPOS_BASE = `u.id, u.usuario, u.nome, u.perfil, u.admin, u.contratacoes, u.horas_extras, u.ca_financeiro, u.ca_patrimonio, u.ca_atendimento, u.ca_ti, u.ca_eqp, u.ca_upd, u.chave_pessoa, u.trocar_senha`;
 // Colunas da gestão de usuários (perfis, exceções, suspensão). Se o banco ainda não tiver as tabelas novas, cai na consulta antiga
 // e o site continua funcionando como antes; tenta de novo a cada minuto.
-const CAMPOS_NOVOS = `, u.principal, u.perfil_acesso, u.ger_papel,
+const CAMPOS_NOVOS = `, u.principal, u.perfil_acesso, u.ger_papel, u.folgas,
        (u.suspenso and (u.suspenso_ate is null or u.suspenso_ate > now())) as suspenso_ativo,
        coalesce((select jsonb_object_agg(p.permissao, p.efeito) from usuario_permissoes p where p.usuario_id = u.id), '{}'::jsonb) as excecoes,
        coalesce((select pa.permissoes from perfis_acesso pa where pa.chave = u.perfil_acesso), '[]'::jsonb) as perfil_perms`;
@@ -94,6 +94,11 @@ export function modulosDe(u) {
   if (u.horas_extras && !u.admin) m.horas = { nivel: u.horas_extras };
   // Controle de Baixada: vem junto com a Gestão Administrativa, com o mesmo papel (supervisor, coordenador ou DP; administrador = DP)
   if (m.medidas) m.baixada = { nivel: m.medidas.nivel, perfil: m.medidas.perfil };
+  // Controle de Folgas liberado sozinho (usuarios.folgas): usuario lança como supervisor; gestor age como o DP. Vale o maior dos dois.
+  if (u.folgas && !u.admin) {
+    const f = u.folgas === "gestor" ? { nivel: "gestor", perfil: "dp", proprio: true } : { nivel: "usuario", perfil: "supervisor", proprio: true };
+    if (!m.baixada || (f.perfil === "dp" && m.baixada.perfil !== "dp")) m.baixada = f;
+  }
   // Painel gerencial (dentro do Financeiro): quem tem o Financeiro e o administrador veem tudo; os outros, pelo papel escolhido em Usuários
   if (u.admin || u.ca_financeiro) m.gerencial = { nivel: "gerente", papel: "gerente" };
   else if (u.ger_papel) m.gerencial = { nivel: u.ger_papel, papel: u.ger_papel };

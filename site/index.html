@@ -3096,6 +3096,7 @@ function acessoTxt(m) {
   if (u.admin) return "Administrador";
   const a = u.modulos[m]; if (!a) return "";
   if (m === "gerencial") return ({ supervisor: "Supervisor", coordenador: "Coordenador", gerente: "Gerente" })[a.papel] || "";
+  if (m === "baixada" && a.proprio) return ACESSO_FOLGAS[a.nivel] ? (a.nivel === "gestor" ? "Gestor" : "Lança e programa") : "";
   return m === "medidas" || m === "baixada" ? ROLE_NOME[a.perfil] : m === "horas" ? NIVEL_HE[a.nivel] : ehCentral(m) ? NIVEL_CA[a.nivel] : NIVEL_CT[a.nivel];
 }
 // Ícones Lucide (SVG embutido) da tela de ambientes. Ambiente novo sem ícone aqui usa o quadrado de apps.
@@ -3440,12 +3441,14 @@ const ACESSO_MEDIDAS = { supervisor: "Supervisor", coordenador: "Coordenador", d
 const ACESSO_CT = { usuario: "Solicitante", gestor: "Recrutamento (gestor)" };
 const ACESSO_HE = { usuario: "Analista (só analisa)", gestor: "Gestor (analisa e carrega a base)" };
 const ACESSO_CA = { usuario: "Consulta (só vê)", gestor: "Gestor (lança e atualiza)" };
+const ACESSO_FOLGAS = { usuario: "Lança e programa folgas", gestor: "Gestor (também muda a escala)" };
 // Ambientes que o administrador libera. Ambiente novo = uma linha aqui (e o nível dele em /api/usuarios).
 //   padrao: nível que vale ao ligar a chave | total: o administrador já tem acesso total a este ambiente
 const AMB_ACESSO = [
   { k: "medidas", nome: "Medidas Disciplinares", niveis: ACESSO_MEDIDAS, padrao: "supervisor", total: true },
   { k: "contratacoes", nome: "Contratações", niveis: ACESSO_CT, padrao: "usuario", total: true },
   { k: "horas", nome: "Horas Extras", niveis: ACESSO_HE, padrao: "usuario", total: false },
+  { k: "folgas", nome: "Controle de Folgas", niveis: ACESSO_FOLGAS, padrao: "usuario", total: true },
   { k: "financeiro", nome: "Financeiro", niveis: ACESSO_CA, padrao: "usuario", total: true },
   { k: "patrimonio", nome: "Patrimônio", niveis: ACESSO_CA, padrao: "usuario", total: true },
   { k: "atendimento", nome: "Atendimento", niveis: ACESSO_CA, padrao: "usuario", total: true },
@@ -3590,6 +3593,7 @@ function guFicha() {
   const linhaAmb2 = a => {
     if (u.admin && a.total) return `<div class="amb-lin on"><span class="sw-fixa"><i></i><b>${a.nome}</b></span><span class="muted amb-nv">Acesso total (administrador)</span></div>`;
     const atual = lu[a.k] || "";
+    if (a.k === "folgas" && !atual && lu.medidas) return `<div class="amb-lin on"><label class="sw"><input type="checkbox" data-sw="${a.k}" data-id="${u.id}"><i></i><b>${a.nome}</b></label><span class="muted amb-nv">Já tem pelo papel em Medidas Disciplinares</span></div>`;
     return `<div class="amb-lin${atual ? " on" : ""}"><label class="sw"><input type="checkbox" data-sw="${a.k}" data-id="${u.id}" ${atual ? "checked" : ""}><i></i><b>${a.nome}</b></label>
       ${atual ? `<select class="amb-nv" data-nv="${a.k}" data-id="${u.id}" aria-label="Nível em ${a.nome}">${Object.entries(a.niveis).map(([k, t]) => `<option value="${k}" ${atual === k ? "selected" : ""}>${t}</option>`).join("")}</select>` : `<span class="muted amb-nv">Sem acesso</span>`}
       ${a.k === "financeiro" && atual ? `<label class="sw sw-sub"><input type="checkbox" data-eqp="1" data-id="${u.id}" ${lu.eqp ? "checked" : ""}><i></i><span>Ver Produtividade da equipe</span></label><label class="sw sw-sub"><input type="checkbox" data-upd="1" data-id="${u.id}" ${lu.upd ? "checked" : ""}><i></i><span>Atualizar as bases</span></label>` : ""}</div>`;
@@ -3713,11 +3717,11 @@ function viewUsuarios() {
 // Salva o acesso de uma pessoa na hora (chave ligada/desligada, nível ou administrador)
 async function salvarAcesso(id, mud, aviso) {
   const u = state.usu && state.usu.usuarios.find(x => x.id === id); if (!u) return;
-  const corpo = { id, admin: !!u.admin, medidas: u.medidas || "", contratacoes: u.contratacoes || "", horas: u.horas || "", ...mud };
+  const corpo = { id, admin: !!u.admin, medidas: u.medidas || "", contratacoes: u.contratacoes || "", horas: u.horas || "", folgas: u.folgas || "", ...mud };
   try {
     await api("/api/usuarios", "PATCH", corpo);
     if (id === state.user.uid) { location.reload(); return; } // mudou o próprio acesso
-    Object.assign(u, { admin: corpo.admin, medidas: corpo.medidas || null, contratacoes: corpo.contratacoes || null, horas: corpo.horas || null });
+    Object.assign(u, { admin: corpo.admin, medidas: corpo.medidas || null, contratacoes: corpo.contratacoes || null, horas: corpo.horas || null, folgas: corpo.folgas || null });
     CA_KEYS.forEach(k => { if (k in mud) u[k] = mud[k] || null; });
     if ("eqp" in mud) u.eqp = !!mud.eqp;
     if ("upd" in mud) u.upd = !!mud.upd;
@@ -3790,9 +3794,9 @@ document.addEventListener("click", async e => {
   if (act === "ver-pedidos") { state.hub = false; state.modulo = "usuarios"; state.tab = "usuarios"; state.usu = null; render(); window.scrollTo(0, 0); return; }
   if (act === "usu-aprovar") {
     const card = b.closest(".usu-pend"), g = k => ((card && card.querySelector(`[data-pend-nv="${k}"]`)) || {}).value || "";
-    const corpo = { id: b.dataset.id, aprovar: true, admin: false, medidas: g("medidas"), contratacoes: g("contratacoes"), horas: g("horas") };
+    const corpo = { id: b.dataset.id, aprovar: true, admin: false, medidas: g("medidas"), contratacoes: g("contratacoes"), horas: g("horas"), folgas: g("folgas") };
     CA_KEYS.forEach(k => { corpo[k] = g(k); });
-    if (!corpo.medidas && !corpo.contratacoes && !corpo.horas && !CA_KEYS.some(k => corpo[k])) { toast("Escolha o nível em pelo menos um ambiente, ou recuse o pedido."); return; }
+    if (!corpo.medidas && !corpo.contratacoes && !corpo.horas && !corpo.folgas && !CA_KEYS.some(k => corpo[k])) { toast("Escolha o nível em pelo menos um ambiente, ou recuse o pedido."); return; }
     try { await api("/api/usuarios", "PATCH", corpo); state.usu = null; render(); toast(`Acesso de ${b.dataset.u} aprovado.`); } catch (err) { toast(err.message); }
     return;
   }

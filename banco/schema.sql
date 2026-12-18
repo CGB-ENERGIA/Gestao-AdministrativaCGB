@@ -285,6 +285,12 @@ alter table usuarios add column if not exists horas_extras text;
 alter table usuarios drop constraint if exists usuarios_horas_extras_check;
 alter table usuarios add constraint usuarios_horas_extras_check check (horas_extras is null or horas_extras in ('usuario', 'gestor'));
 
+-- Controle de Folgas com liberação própria (dez/2026). Quem tem Medidas Disciplinares continua entrando pelo papel de lá.
+-- usuario = lança e programa folgas; gestor = também muda a escala e cadastra na regra (como o DP)
+alter table usuarios add column if not exists folgas text;
+alter table usuarios drop constraint if exists usuarios_folgas_check;
+alter table usuarios add constraint usuarios_folgas_check check (folgas is null or folgas in ('usuario', 'gestor'));
+
 -- Cada arquivo enviado: quem enviou, quando e o que mudou no banco
 create table if not exists he_cargas (
   id           bigserial primary key,

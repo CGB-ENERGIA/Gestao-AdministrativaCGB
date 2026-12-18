@@ -32,6 +32,7 @@ import { modulosDe } from "./_lib/auth.js";
 const MEDIDAS = ["supervisor", "coordenador", "dp"];
 const CONTRATACOES = ["usuario", "gestor"];
 const HORAS = ["usuario", "gestor"];
+const FOLGAS = ["usuario", "gestor"];
 const SO_ADMIN = { admin: true, modulo: null };
 // Central Administrativa: campo da API → coluna do banco
 const CA = { financeiro: "ca_financeiro", patrimonio: "ca_patrimonio", atendimento: "ca_atendimento", ti: "ca_ti" };
@@ -46,7 +47,7 @@ function lerCa(c, atual = {}) {
 
 const NOVAS_LISTA = `, principal, (suspenso and (suspenso_ate is null or suspenso_ate > now())) as suspenso, suspenso_ate, suspenso_motivo, perfil_acesso,
         (select count(*)::int from usuario_permissoes p where p.usuario_id = usuarios.id) as excecoes`;
-const SELECT_LISTA = extra => `select id, usuario, nome, matricula, setor, pendente, solicitado_em, admin, perfil as medidas, contratacoes, horas_extras as horas, ca_financeiro as financeiro, ca_patrimonio as patrimonio, ca_atendimento as atendimento, ca_ti as ti, ca_eqp as eqp, ca_upd as upd, ativo, trocar_senha,
+const SELECT_LISTA = extra => `select id, usuario, nome, matricula, setor, pendente, solicitado_em, admin, perfil as medidas, contratacoes, horas_extras as horas, folgas, ca_financeiro as financeiro, ca_patrimonio as patrimonio, ca_atendimento as atendimento, ca_ti as ti, ca_eqp as eqp, ca_upd as upd, ativo, trocar_senha,
                                           bloqueado_ate > now() as bloqueado, ultimo_acesso, criado_em${extra}
                                      from usuarios where excluido_em is null order by pendente desc, ativo desc, nome`;
 // Ainda não rodou o npm run db:schema? Funciona como antes, sem os recursos novos.
@@ -74,7 +75,7 @@ export const GET = rota(comLogin(async (_req, q, eu) => {
 // Ficha de uma pessoa: dados, permissões efetivas e o que aconteceu com ela
 async function ficha(id) {
   if (!/^[0-9a-f-]{36}$/.test(id)) return erro("Usuário não encontrado.", 404);
-  const [u] = await consulta(`select id, usuario, nome, matricula, setor, pendente, admin, perfil, contratacoes, horas_extras, ca_financeiro, ca_patrimonio, ca_atendimento, ca_ti, ca_eqp, ca_upd, ativo, ultimo_acesso, criado_em
+  const [u] = await consulta(`select id, usuario, nome, matricula, setor, pendente, admin, perfil, contratacoes, horas_extras, folgas, ca_financeiro, ca_patrimonio, ca_atendimento, ca_ti, ca_eqp, ca_upd, ativo, ultimo_acesso, criado_em
                                 from usuarios where id = $1 and excluido_em is null`, [id]);
   if (!u) return erro("Usuário não encontrado.", 404);
   let extras = {}, excecoes = {}, perfilPerms = [], historico = [], acessos = [];
@@ -101,33 +102,34 @@ function erroPrincipal(eu, principalId, alvo, tornaAdmin) {
   return null;
 }
 // Campos que entram no "antes e depois" da auditoria
-const CAMPOS_AUD = ["usuario", "nome", "admin", "medidas", "contratacoes", "horas", "financeiro", "patrimonio", "atendimento", "ti", "eqp", "upd", "ativo", "suspenso", "perfil_acesso"];
+const CAMPOS_AUD = ["usuario", "nome", "admin", "medidas", "contratacoes", "horas", "folgas", "financeiro", "patrimonio", "atendimento", "ti", "eqp", "upd", "ativo", "suspenso", "perfil_acesso"];
 const diff = (a, b) => { const x = {}, y = {}; for (const k of CAMPOS_AUD) if (k in b && (a[k] ?? null) !== (b[k] ?? null)) { x[k] = a[k] ?? null; y[k] = b[k] ?? null; } return Object.keys(y).length ? [x, y] : null; };
 const ator = u => ({ id: u.id, nome: u.nome, usuario: u.usuario });
 
 export const POST = rota(comLogin(async (request, _q, eu) => {
   const c = await lerJSON(request); if (!c) return erro("Dados inválidos.", 400);
   const usuario = normalizarUsuario(c.usuario), nome = String(c.nome || "").trim(), admin = c.admin === true;
-  const medidas = vazioParaNulo(c.medidas), contratacoes = vazioParaNulo(c.contratacoes), horas = vazioParaNulo(c.horas);
+  const medidas = vazioParaNulo(c.medidas), contratacoes = vazioParaNulo(c.contratacoes), horas = vazioParaNulo(c.horas), folgas = vazioParaNulo(c.folgas);
+  if (folgas !== null && !FOLGAS.includes(folgas)) return erro("Nível do Controle de Folgas inválido.", 400);
   if (!usuarioValido(usuario)) return erro("Informe o usuário (até 60 caracteres).", 400);
   if (nome.length < 3) return erro("Informe o nome completo.", 400);
   const e = erroAcesso(medidas, contratacoes, horas); if (e) return erro(e, 400);
   const ca = lerCa(c); if (ca.erro) return erro(ca.erro, 400);
-  if (!admin && !medidas && !contratacoes && !horas && !ca.algum) return erro("Escolha pelo menos um acesso: administrador, Medidas Disciplinares, Contratações, Horas Extras ou uma área da Central.", 400);
+  if (!admin && !medidas && !contratacoes && !horas && !folgas && !ca.algum) return erro("Escolha pelo menos um acesso: administrador, Medidas Disciplinares, Contratações, Horas Extras, Controle de Folgas ou uma área da Central.", 400);
   const ep = erroPrincipal(eu, await principalAtual(), null, admin); if (ep) return erro(ep, 403);
   const [existe] = await consulta("select 1 from usuarios where usuario = $1", [usuario]);
   if (existe) return erro(`O usuário "${usuario}" já existe.`, 409);
   const temp = senhaTemporaria();
   const [novo] = await consulta(`insert into usuarios (usuario, nome, perfil, contratacoes, horas_extras, admin, chave_pessoa, senha_hash, trocar_senha,
-                                                     ca_financeiro, ca_patrimonio, ca_atendimento, ca_ti)
-                                 values ($1, $2, $3, $4, $7, $5, null, $6, true, $8, $9, $10, $11) returning id`,
-    [usuario, nome, medidas, contratacoes, admin, await hashSenha(temp), horas, ca.v.financeiro, ca.v.patrimonio, ca.v.atendimento, ca.v.ti]);
+                                                     ca_financeiro, ca_patrimonio, ca_atendimento, ca_ti, folgas)
+                                 values ($1, $2, $3, $4, $7, $5, null, $6, true, $8, $9, $10, $11, $12) returning id`,
+    [usuario, nome, medidas, contratacoes, admin, await hashSenha(temp), horas, ca.v.financeiro, ca.v.patrimonio, ca.v.atendimento, ca.v.ti, folgas]);
   await auditar(request, ator(eu), "usuario.criar", { tipo: "usuario", id: novo.id, nome: `${nome} (@${usuario})` }, null,
-    { usuario, nome, admin, medidas, contratacoes, horas, ...ca.v });
+    { usuario, nome, admin, medidas, contratacoes, horas, folgas, ...ca.v });
   return ok({ id: novo.id, usuario, senha_temporaria: temp }, 201);
 }, SO_ADMIN));
 
-const SELECT_U = extra => `select id, usuario, nome, admin, perfil, contratacoes, horas_extras, ca_financeiro, ca_patrimonio, ca_atendimento, ca_ti, ca_eqp, ca_upd, ativo, pendente${extra} from usuarios where id = $1 and excluido_em is null`;
+const SELECT_U = extra => `select id, usuario, nome, admin, perfil, contratacoes, horas_extras, folgas, ca_financeiro, ca_patrimonio, ca_atendimento, ca_ti, ca_eqp, ca_upd, ativo, pendente${extra} from usuarios where id = $1 and excluido_em is null`;
 const X_NOVO = `, principal, perfil_acesso, (suspenso and (suspenso_ate is null or suspenso_ate > now())) as suspenso`;
 const X_VELHO = `, false as principal, null::text as perfil_acesso, false as suspenso`;
 // Administradores ativos e não suspensos, sem contar o informado
@@ -149,6 +151,8 @@ export const PATCH = rota(comLogin(async (request, _q, eu) => {
   const medidas = c.medidas === undefined ? u.perfil : vazioParaNulo(c.medidas);
   const contratacoes = c.contratacoes === undefined ? u.contratacoes : vazioParaNulo(c.contratacoes);
   const horas = c.horas === undefined ? u.horas_extras : vazioParaNulo(c.horas);
+  const folgas = c.folgas === undefined ? (u.folgas ?? null) : vazioParaNulo(c.folgas);
+  if (folgas !== null && !FOLGAS.includes(folgas)) return erro("Nível do Controle de Folgas inválido.", 400);
   const e = erroAcesso(medidas, contratacoes, horas); if (e) return erro(e, 400);
   const ca = lerCa(c, u); if (ca.erro) return erro(ca.erro, 400);
   const principalId = await principalAtual();
@@ -156,7 +160,7 @@ export const PATCH = rota(comLogin(async (request, _q, eu) => {
   if (u.id === eu.id && (c.ativo === false || novoAdmin === false)) return erro("Você não pode desativar nem tirar o próprio acesso de administrador.", 400);
   if (u.id === eu.id && c.suspender === true) return erro("Você não pode suspender a si mesmo.", 400);
   if (u.id === principalId && (c.ativo === false || novoAdmin === false || c.suspender === true)) return erro("O administrador principal não pode ser rebaixado, desativado nem suspenso.", 400);
-  if (!novoAdmin && !medidas && !contratacoes && !horas && !ca.algum) return erro(c.aprovar ? "Escolha o acesso em pelo menos um ambiente para aprovar. Para não liberar nada, recuse o pedido." : "O usuário precisa ter pelo menos um acesso. Para tirar tudo, desative ou exclua o usuário.", 400);
+  if (!novoAdmin && !medidas && !contratacoes && !horas && !folgas && !ca.algum) return erro(c.aprovar ? "Escolha o acesso em pelo menos um ambiente para aprovar. Para não liberar nada, recuse o pedido." : "O usuário precisa ter pelo menos um acesso. Para tirar tudo, desative ou exclua o usuário.", 400);
   if (u.admin && (!novoAdmin || c.ativo === false || c.suspender === true) && (await outrosAdminsAtivos(u.id)) === 0) return erro("É preciso manter pelo menos um administrador ativo.", 400);
 
   // Suspensão
@@ -211,8 +215,8 @@ export const PATCH = rota(comLogin(async (request, _q, eu) => {
   }
   if (c.nome !== undefined) { const n = String(c.nome).trim(); if (n.length < 3) return erro("Informe o nome completo.", 400); set("nome", n); novoNome = n; }
   const mudouCa = Object.entries(CA).some(([k, col]) => ca.v[k] !== (u[col] ?? null));
-  const mudouAcesso = novoAdmin !== u.admin || medidas !== u.perfil || contratacoes !== u.contratacoes || horas !== u.horas_extras || mudouCa;
-  if (mudouAcesso) { for (const [k, col] of Object.entries(CA)) set(col, ca.v[k]); set("horas_extras", horas); set("admin", novoAdmin); set("perfil", medidas); set("contratacoes", contratacoes); set("chave_pessoa", null); }
+  const mudouAcesso = novoAdmin !== u.admin || medidas !== u.perfil || contratacoes !== u.contratacoes || horas !== u.horas_extras || folgas !== (u.folgas ?? null) || mudouCa;
+  if (mudouAcesso) { for (const [k, col] of Object.entries(CA)) set(col, ca.v[k]); set("horas_extras", horas); set("folgas", folgas); set("admin", novoAdmin); set("perfil", medidas); set("contratacoes", contratacoes); set("chave_pessoa", null); }
   const novoEqp = c.eqp === undefined ? !!u.ca_eqp : !!c.eqp, novoUpd = c.upd === undefined ? !!u.ca_upd : !!c.upd;
   if (novoEqp !== !!u.ca_eqp) set("ca_eqp", novoEqp);   // chave "Ver Produtividade da equipe"
   if (novoUpd !== !!u.ca_upd) set("ca_upd", novoUpd);   // chave "Atualizar as bases"
@@ -251,13 +255,13 @@ export const PATCH = rota(comLogin(async (request, _q, eu) => {
 
   // ---- Auditoria: um registro por tipo de mudança
   const alvo = { tipo: "usuario", id: u.id, nome: `${novoNome} (@${novoUsuario})` }, quem = ator(eu);
-  const antes = { usuario: u.usuario, nome: u.nome, admin: u.admin, medidas: u.perfil, contratacoes: u.contratacoes, horas: u.horas_extras,
+  const antes = { usuario: u.usuario, nome: u.nome, admin: u.admin, medidas: u.perfil, contratacoes: u.contratacoes, horas: u.horas_extras, folgas: u.folgas ?? null,
     financeiro: u.ca_financeiro, patrimonio: u.ca_patrimonio, atendimento: u.ca_atendimento, ti: u.ca_ti, eqp: !!u.ca_eqp, upd: !!u.ca_upd, ativo: u.ativo, perfil_acesso: u.perfil_acesso ?? null };
-  const depois = { usuario: novoUsuario, nome: novoNome, admin: novoAdmin, medidas, contratacoes, horas, ...ca.v, eqp: novoEqp, upd: novoUpd,
+  const depois = { usuario: novoUsuario, nome: novoNome, admin: novoAdmin, medidas, contratacoes, horas, folgas, ...ca.v, eqp: novoEqp, upd: novoUpd,
     ativo: c.aprovar ? true : c.ativo === undefined ? u.ativo : !!c.ativo, perfil_acesso: perfilAcesso === undefined ? (u.perfil_acesso ?? null) : perfilAcesso };
   const parte = chaves => { const a = {}, b = {}; for (const k of chaves) if ((antes[k] ?? null) !== (depois[k] ?? null)) { a[k] = antes[k] ?? null; b[k] = depois[k] ?? null; } return Object.keys(b).length ? [a, b] : null; };
   const grava = async (acao, par, detalhe) => { if (par) await auditar(request, quem, acao, alvo, par[0], par[1], detalhe); };
-  if (c.aprovar) await auditar(request, quem, "usuario.aprovar", alvo, null, parte(["admin", "medidas", "contratacoes", "horas", "financeiro", "patrimonio", "atendimento", "ti"]) ? parte(["admin", "medidas", "contratacoes", "horas", "financeiro", "patrimonio", "atendimento", "ti"])[1] : {}, "Pedido de acesso aprovado");
+  if (c.aprovar) await auditar(request, quem, "usuario.aprovar", alvo, null, parte(["admin", "medidas", "contratacoes", "horas", "folgas", "financeiro", "patrimonio", "atendimento", "ti"]) ? parte(["admin", "medidas", "contratacoes", "horas", "folgas", "financeiro", "patrimonio", "atendimento", "ti"])[1] : {}, "Pedido de acesso aprovado");
   else {
     await grava("usuario.dados", parte(["usuario", "nome"]));
     await grava("usuario.admin", parte(["admin"]));
@@ -297,7 +301,7 @@ export const DELETE = rota(comLogin(async (request, _q, eu) => {
   }
   await consulta("delete from sessoes where usuario_id = $1", [u.id]);
   const alvo = { tipo: "usuario", id: u.id, nome: `${u.nome} (@${u.usuario})` };
-  const resumo = { usuario: u.usuario, nome: u.nome, admin: u.admin, medidas: u.perfil, contratacoes: u.contratacoes, horas: u.horas_extras };
+  const resumo = { usuario: u.usuario, nome: u.nome, admin: u.admin, medidas: u.perfil, contratacoes: u.contratacoes, horas: u.horas_extras, folgas: u.folgas ?? null };
   if (!preso) { await consulta("delete from usuarios where id = $1", [u.id]); await auditar(request, ator(eu), u.pendente ? "usuario.recusar" : "usuario.excluir", alvo, resumo, null, "Apagado de vez (sem histórico de uso)"); return ok({ excluido: true, definitivo: true }); }
   // Já participou de medidas: não dá para apagar sem perder quem fez cada passo. Sai da lista, perde o acesso e libera o login.
   await consulta(`update usuarios set ativo = false, excluido_em = now(),
