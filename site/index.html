@@ -3085,10 +3085,16 @@ const MODULOS = {
   usuarios: { nome: "Controle de Usuários", desc: "Pedidos de acesso, níveis e perfis", eyebrow: "Administração", titulo: "Controle de Usuários", sub: "Pessoas · perfis e permissões · auditoria · acessos", ico: "mod-usuarios", inicio: "usuarios" }
 };
 const NIVEL_CA = { usuario: "Consulta", gestor: "Gestor" };
+// Módulos que passaram para o Gerenciador de Equipes: o cartão vira um link para lá (ajuste o caminho quando as telas existirem lá)
+const GER_URL = "https://gerenciador-equipes-snowy.vercel.app";
+const GER_MODS = { horas: GER_URL + "/#/jornada" };
+// Controle de Folgas saiu do ar (cartão escondido e baixada.html fora do ar)
+const MODS_FORA = ["baixada"];
+function irGerenciador(m) { if (!GER_MODS[m]) return false; try { sessionStorage.removeItem("cgb-hub"); } catch {} window.location.assign(GER_MODS[m]); return true; }
 const ehCentral = m => !!(MODULOS[m] && MODULOS[m].ca);
 const NIVEL_CT = { usuario: "Solicitante", gestor: "Recrutamento" };
 const NIVEL_HE = { usuario: "Analista", gestor: "Carga e análise" };
-const modulosDoUsuario = () => { const m = (state.user && state.user.modulos) || {}; const l = Object.keys(m).filter(k => MODULOS[k] && k !== "usuarios" && !(k === "gerencial" && (state.user.admin || m.financeiro))); if (state.user && state.user.admin) l.push("usuarios"); return l; };
+const modulosDoUsuario = () => { const m = (state.user && state.user.modulos) || {}; const l = Object.keys(m).filter(k => MODULOS[k] && !MODS_FORA.includes(k) && k !== "usuarios" && !(k === "gerencial" && (state.user.admin || m.financeiro))); if (state.user && state.user.admin) l.push("usuarios"); return l; };
 function moduloAtual() { const l = modulosDoUsuario(); return l.includes(state.modulo) ? state.modulo : l[0]; }
 // Como a pessoa é chamada em cada módulo (administrador em qualquer um)
 function acessoTxt(m) {
@@ -3167,6 +3173,7 @@ function nomeBonito(t) { return String(t || "").toLowerCase().replace(/(^|\s)(\S
 function trocarModulo(m) {
   document.getElementById("perfil-pop").hidden = true; document.getElementById("perfil-btn").setAttribute("aria-expanded", "false");
   if (!state.user || !modulosDoUsuario().includes(m) || moduloAtual() === m) return;
+  if (irGerenciador(m)) return;
   state.modulo = m; try { localStorage.setItem("cgb-modulo-" + state.user.k, m); } catch {}
   state.tab = MODULOS[m].inicio; state.sel = null; menuAbrir(false); render(); window.scrollTo(0, 0);
 }
@@ -3448,7 +3455,6 @@ const AMB_ACESSO = [
   { k: "medidas", nome: "Medidas Disciplinares", niveis: ACESSO_MEDIDAS, padrao: "supervisor", total: true },
   { k: "contratacoes", nome: "Contratações", niveis: ACESSO_CT, padrao: "usuario", total: true },
   { k: "horas", nome: "Horas Extras", niveis: ACESSO_HE, padrao: "usuario", total: false },
-  { k: "folgas", nome: "Controle de Folgas", niveis: ACESSO_FOLGAS, padrao: "usuario", total: true },
   { k: "financeiro", nome: "Financeiro", niveis: ACESSO_CA, padrao: "usuario", total: true },
   { k: "patrimonio", nome: "Patrimônio", niveis: ACESSO_CA, padrao: "usuario", total: true },
   { k: "atendimento", nome: "Atendimento", niveis: ACESSO_CA, padrao: "usuario", total: true },
@@ -5400,6 +5406,7 @@ document.addEventListener("click", e => {
   if (act === "modulo") { trocarModulo(b.dataset.m); return; }
   if (act === "entrar-modulo") {
     const m = b.dataset.m; if (!state.user || !modulosDoUsuario().includes(m) || b.classList.contains("carregando")) return;
+    if (GER_MODS[m]) { b.classList.add("carregando"); b.setAttribute("aria-busy", "true"); irGerenciador(m); return; }
     const g = b.closest(".hub-grid"); if (g) g.classList.add("ocupado"); b.classList.add("carregando"); b.setAttribute("aria-busy", "true"); // feedback de carregamento enquanto entra
     setTimeout(() => { state.hub = false; state.modulo = m; try { localStorage.setItem("cgb-modulo-" + state.user.k, m); } catch {} state.tab = MODULOS[m].inicio; state.sel = null; render(); window.scrollTo(0, 0); }, 320);
     return;
@@ -5683,9 +5690,9 @@ async function iniciar() {
     const eu = await re.json();
     state.user = { id: eu.usuario, uid: eu.id, k: eu.usuario, nome: eu.nome, role: eu.perfil, admin: !!eu.admin, modulos: eu.modulos || {}, bases: "todas", chave: eu.chave, trocarSenha: eu.trocar_senha };
     state.role = eu.perfil;
-    { let guardado = null; try { guardado = localStorage.getItem("cgb-modulo-" + eu.usuario); } catch {} state.modulo = modulosDoUsuario().includes(guardado) ? guardado : modulosDoUsuario().includes("horas") ? "horas" : modulosDoUsuario()[0]; }   // Controle de Jornada é a tela principal de quem tem Horas Extras
+    { let guardado = null; try { guardado = localStorage.getItem("cgb-modulo-" + eu.usuario); } catch {} const ml = modulosDoUsuario(), loc = ml.filter(k => !GER_MODS[k]); state.modulo = loc.includes(guardado) ? guardado : (loc[0] || ml[0]); }   // Controle de Jornada é a tela principal de quem tem Horas Extras
     if (!modulosDoUsuario().length && !eu.trocar_senha) { v.innerHTML = `<section class="panel"><h2>Sem acesso</h2><p class="muted" style="margin:0">Seu usuário ainda não tem acesso a nenhum módulo. Peça ao administrador para liberar.</p><div class="actions" style="margin-top:12px"><button class="btn" data-act="sair">Sair</button></div></section>`; return; }
-    { let h = false; try { h = sessionStorage.getItem("cgb-hub") === "1"; sessionStorage.removeItem("cgb-hub"); } catch {} state.hub = h && modulosDoUsuario().length > 0; } // tela de ambientes logo após o login (para todos)
+    { let h = false; try { h = sessionStorage.getItem("cgb-hub") === "1"; sessionStorage.removeItem("cgb-hub"); } catch {} state.hub = (h || !!GER_MODS[state.modulo]) && modulosDoUsuario().length > 0; } // tela de ambientes logo após o login (para todos)
     state.pessoa = null; // todos os perfis veem todas as bases e equipes
     if (eu.trocar_senha) { render(); return; }
     if (!eu.modulos || !eu.modulos.medidas) { limparDadosLocais(); render(); return; } // sem Gestão Administrativa: não há o que carregar dele
