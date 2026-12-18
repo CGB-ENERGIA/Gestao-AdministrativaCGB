@@ -32,5 +32,12 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/jornada.html",
+      "destination": "https://gerenciador-equipes-snowy.vercel.app/#/jornada",
+      "permanent": false
+    }
   ]
 }

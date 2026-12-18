@@ -1,6 +1,7 @@
 node_modules/
 .env
 .env.local
+.env.teste
 .vercel/
 # dados pessoais reais: não vão para o GitHub
 dados/colaboradores.csv
