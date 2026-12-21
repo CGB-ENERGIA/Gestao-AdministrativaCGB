@@ -167,8 +167,9 @@
     } catch { return []; }
   };
   let ultMenu = "";
+  const subCustos = itens => areaUrl !== "custos" ? itens : itens.map(i => i[0] === "atualiz" ? [i[0], i[1], "Enviar as planilhas de custos", i[3], i[4]] : i);
   const avisar = () => {
-    const itens = menuDaArea(), k = JSON.stringify(itens.map(i => i[0]));
+    const itens = subCustos(menuDaArea()), k = JSON.stringify(itens.map(i => i[0]));
     if (k !== ultMenu && itens.length) { ultMenu = k; pai({ tipo: "ca-menu", area: areaUrl, itens }); }
     let v = "", mn = ""; try { const p = pag(); v = p.pai || p.id; const x = typeof etapaDe === "function" ? etapaDe(p) : null; if (x) { const V = assVis(x.a); mn = V[0][2][0][1][0]; } } catch {}
     pai({ tipo: "ca-view", area: areaUrl, view: v, menu: mn || v });
