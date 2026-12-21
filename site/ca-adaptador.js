@@ -151,7 +151,7 @@
   /* Financeiro por assunto: no menu do site entra um item por assunto (Hospedagem e alimentação, Alojamentos e locações...),
      no lugar das telas soltas; dentro da Central a barra do alto mostra os painéis e as abas daquele assunto */
   const assuntosMenu = () => {
-    if (typeof ASSUNTOS === "undefined" || typeof assVis !== "function" || (typeof AREA !== "undefined" && AREA && AREA.id === "gerencial")) return null;
+    if (typeof ASSUNTOS === "undefined" || typeof assVis !== "function" || (typeof AREA !== "undefined" && AREA && (AREA.id === "gerencial" || AREA.id === "custos"))) return null;   // Custos: cada opção no menu, sem um item só
     const G = { hosp: "Financeiro", loc: "Financeiro", cus: "Financeiro", banco: "Banco de dados", eqp: "Equipe" };
     return ASSUNTOS.map(a => { const V = assVis(a); return V.length && (a.k !== "eqp" || (typeof caEqp === "function" && caEqp())) ? [V[0][2][0][1][0], a.nm, a.sub, ico(a.ic), G[a.k]] : null; }).filter(Boolean);
   };
