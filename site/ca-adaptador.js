@@ -169,9 +169,9 @@
   let ultMenu = "";
   const avisar = () => {
     const itens = menuDaArea(), k = JSON.stringify(itens.map(i => i[0]));
-    if (k !== ultMenu && itens.length) { ultMenu = k; pai({ tipo: "ca-menu", area, itens }); }
+    if (k !== ultMenu && itens.length) { ultMenu = k; pai({ tipo: "ca-menu", area: areaUrl, itens }); }
     let v = "", mn = ""; try { const p = pag(); v = p.pai || p.id; const x = typeof etapaDe === "function" ? etapaDe(p) : null; if (x) { const V = assVis(x.a); mn = V[0][2][0][1][0]; } } catch {}
-    pai({ tipo: "ca-view", area, view: v, menu: mn || v });
+    pai({ tipo: "ca-view", area: areaUrl, view: v, menu: mn || v });
   };
   addEventListener("hashchange", () => setTimeout(avisar, 0));
   addEventListener("click", () => setTimeout(avisar, 400));   // ex.: trocar "Ver como" no TI muda as telas do menu
