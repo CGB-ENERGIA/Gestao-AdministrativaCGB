@@ -6883,7 +6883,7 @@ CUS.topo=(t,s)=>'<div class="ubar"><div class="ubar-l"><span class="ubar-ic">'+i
 CUS.css3='<style>.cus-k b,.cus-t td{font-variant-numeric:tabular-nums}.cus-k:hover{box-shadow:0 6px 18px rgba(0,0,0,.12)}.cus-t tr[data-cusab]:focus-visible{outline:2px solid currentColor;outline-offset:-2px}</style>';
 CUS.css=CUS.css+CUS.css3;
 /* ===== CUSTOS · acabamento: projeção em milhões e avisos unidos numa faixa só ===== */
-(function(o){PG.cus=function(){let h=o();const p=CUS.proj();
+(function(o){PG.cus=function(){let h=o();if(!CUS.F)return h;const p=CUS.proj();
   if(p){h=h.replace(/(<span>Projeção do ano<\/span><b>)[^<]*(<\/b>)/,(m,a,b)=>a+CUS.mi(p.proj)+b)}
   h=h.replace(/(<div class="note" style="border-left:4px solid #d98a00;background:#fff6e5;color:#6b4a00">[\s\S]*?<\/div>)(\s*<div class="note" style="border-left:4px solid #d98a00;background:#fff6e5;color:#6b4a00">[\s\S]*?<\/div>)+/,m=>{const txt=[...m.matchAll(/<div class="note"[^>]*>([\s\S]*?)<\/div>/g)].map(x=>x[1]).join('<br>');return '<div class="note" style="border-left:4px solid #d98a00;background:#fff6e5;color:#6b4a00">'+txt+'</div>'});
   return h}})(PG.cus);
