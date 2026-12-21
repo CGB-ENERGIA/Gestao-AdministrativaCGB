@@ -7,6 +7,7 @@ const DONO = {
   hlan: "financeiro", loc_imv: "financeiro", loc_aloj: "financeiro", loc_link: "financeiro", cfg: "financeiro", partes: "financeiro",
   fc_at: "atendimento", fc_sol: "atendimento", fc_faq: "atendimento",   // fc_sol: pedidos da página pública; fc_faq: dúvidas frequentes dela
   ti_notas: "ti", ti_cfg: "ti", ti_aquis: "ti",
+  cus: "financeiro",   // Custos (monitoramento): quem vê o Financeiro lê; só quem tem "Atualizar as bases" grava
   eqp: "financeiro",   // Produtividade da equipe: só o administrador e quem tem a chave em Usuários (u.eqp, ver abaixo)
   sug: "comum", faq: "comum"
 };
@@ -36,7 +37,7 @@ export function erroGravar(u, col, id) {
   if (u.admin) return null;
   if (d === "admin") return "Só o administrador grava nesta área.";
   // Bases enviadas por planilha (hospedagem, alimentação, metas e contas a pagar): só quem tem a chave "Atualizar as bases"
-  if (col === "cfg" || col === "partes" || col === "eqp") return u.upd ? null : "Só o administrador e a responsável pelo financeiro atualizam as bases.";
+  if (col === "cfg" || col === "partes" || col === "eqp" || col === "cus") return u.upd ? null : "Só o administrador e a responsável pelo financeiro atualizam as bases.";
   if (col === "sug") return id === u.id ? null : "Você só grava as suas próprias mensagens.";
   if (col === "faq") return "Só o administrador publica dúvidas frequentes.";
   const m = u.modulos[d];

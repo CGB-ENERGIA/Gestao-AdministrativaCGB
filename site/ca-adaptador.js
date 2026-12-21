@@ -87,7 +87,7 @@
   // ---------- db: documentos por caminho "colecao/id" ----------
   // Coleção → área dona (a mesma regra do servidor, api/_lib/ca.js). Fora da área aberta a tela nem pergunta ao servidor.
   const DONO = { hlan: "financeiro", loc_imv: "financeiro", loc_aloj: "financeiro", loc_link: "financeiro", cfg: "financeiro", partes: "financeiro",
-    fc_at: "atendimento", fc_sol: "atendimento", fc_faq: "atendimento", ti_notas: "ti", ti_cfg: "ti", ti_aquis: "ti", eqp: "financeiro", sug: "comum", faq: "comum" };
+    fc_at: "atendimento", fc_sol: "atendimento", fc_faq: "atendimento", ti_notas: "ti", ti_cfg: "ti", ti_aquis: "ti", eqp: "financeiro", cus: "financeiro", sug: "comum", faq: "comum" };
   const daArea = col => A.admin || DONO[col] === "comum" || DONO[col] === area;
   const parte = caminho => { const s = String(caminho), k = s.indexOf("/"); return [s.slice(0, k), s.slice(k + 1)]; };
   const snapDoc = (id, d) => ({ id, exists: d !== undefined && d !== null, data: () => (d ? { ...d } : undefined) });
@@ -151,7 +151,7 @@
      no lugar das telas soltas; dentro da Central a barra do alto mostra os painéis e as abas daquele assunto */
   const assuntosMenu = () => {
     if (typeof ASSUNTOS === "undefined" || typeof assVis !== "function" || (typeof AREA !== "undefined" && AREA && AREA.id === "gerencial")) return null;
-    const G = { hosp: "Financeiro", loc: "Financeiro", banco: "Banco de dados", eqp: "Equipe" };
+    const G = { hosp: "Financeiro", loc: "Financeiro", cus: "Financeiro", banco: "Banco de dados", eqp: "Equipe" };
     return ASSUNTOS.map(a => { const V = assVis(a); return V.length && (a.k !== "eqp" || (typeof caEqp === "function" && caEqp())) ? [V[0][2][0][1][0], a.nm, a.sub, ico(a.ic), G[a.k]] : null; }).filter(Boolean);
   };
   const menuDaArea = () => {
