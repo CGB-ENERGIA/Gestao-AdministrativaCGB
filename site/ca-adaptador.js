@@ -9,7 +9,8 @@
   const emb = window.parent !== window;
   const pai = m => { try { if (emb) parent.postMessage(m, location.origin); } catch {} };
   const J = { "content-type": "application/json" };
-  const area = (new URLSearchParams(location.search).get("area") || "").toLowerCase();
+  const areaUrl = (new URLSearchParams(location.search).get("area") || "").toLowerCase();
+  const area = areaUrl === "custos" ? "financeiro" : areaUrl;   // Custos: ambiente próprio, mesmos dados e acesso do Financeiro
 
   if (emb) {
     document.documentElement.classList.add("emb");

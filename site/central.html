@@ -4835,7 +4835,7 @@ function diagBanco(){
   const f=(!DBX?er('sem conexão com o banco'):CAN_EDIT?ok('pode gravar para todos'):av('só consulta: não grava para todos'));
   return '<div class="panel"><div class="phd"><h3>Conferência do que está no banco</h3><small>o que este painel enxerga agora · use para saber se um lançamento chegou ou ficou só no navegador</small></div><div class="tw"><table class="utab"><thead><tr><th>Fonte</th><th class="n">Registros</th><th>Datas</th><th>Situação</th></tr></thead><tbody>'+rs.join('')+'</tbody></table></div><p class="tnota">Seu acesso: '+f+'</p></div>'
 }
-PG.atualiz=()=>{if(!caUpd())return '<div class="aj"><div class="sg-aviso">Só o administrador e a responsável pelo financeiro atualizam as bases.</div></div>';
+PG.atualiz=()=>{if(caUpd()&&typeof AREA!=="undefined"&&AREA&&AREA.id==="custos")return CUS.css+CUS.topo("Enviar planilhas de custos","As mesmas planilhas do Power BI · só o administrador e quem tem a chave Atualizar as bases")+CUS.envio();if(!caUpd())return '<div class="aj"><div class="sg-aviso">Só o administrador e a responsável pelo financeiro atualizam as bases.</div></div>';
   const F_=dFontes(),fx=k=>F_.find(f=>f.k===k);if(!['hosp','alim','cp','cus','metas-h','metas-a'].includes(DSEL))DSEL='hosp';
   const ed=EQP.d,cpAt=ed&&ed.at?dDia(ed.at):'–';
   const card=(k,t,dtx,reg,sub)=>'<button type="button" class="dbc dbc-b'+(DSEL===k?' on':'')+'" data-dsel="'+k+'"><div class="dbc-h"><span class="dbc-ic">'+ico(fx(k).ic)+'</span><div><b>'+t+'</b><span class="dbc-env sup">'+(DSEL===k?'Selecionado':'Clique para atualizar')+'</span></div></div><dl><dt>Dados até</dt><dd><b>'+dtx+'</b> · '+reg+'</dd><dt>Arquivo</dt><dd>'+esc(fx(k).arq)+'</dd></dl>'+(sub?'<p class="dbc-s">'+esc(sub)+'</p>':'')+'</button>';
@@ -7099,7 +7099,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')ajxFechar()});
 /* ===== ÁREA: abrir a Central já filtrada por cartão (central.html?area=financeiro|patrimonio|ti|atendimento) ===== */
 const AREA=(()=>{let a='';try{a=(new URLSearchParams(location.search).get('area')||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')}catch(e){}
   const M={
-    financeiro:{nm:'Financeiro',sub:'Hospedagem, alimentação, locação, custos e produtividade',gs:['Hospedagem / Alimentação','Controle de Locação','Custos','Equipe','Banco de dados'],mais:['ger-res','ger-aloj'],ini:'inicio'},
+    financeiro:{nm:'Financeiro',sub:'Hospedagem, alimentação, locação, custos e produtividade',gs:['Hospedagem / Alimentação','Controle de Locação','Equipe','Banco de dados'],mais:['ger-res','ger-aloj'],ini:'inicio'},
+    custos:{nm:'Custos',sub:'Monitoramento de custos: meta × realizado',gs:['Custos'],mais:['atualiz'],ini:'cus'},
     patrimonio:{nm:'Patrimônio',sub:'Inventário, cronograma e bens',gs:['Patrimônio'],ini:'pat-painel'},
     ti:{nm:'Tecnologia (TI)',sub:'Custos, notas e aquisições',gs:['Setor de TI'],ini:'ti-custos'},
     atendimento:{nm:'Atendimento',sub:'Fale Conosco',gs:['Fale Conosco'],ini:'fc-painel'},

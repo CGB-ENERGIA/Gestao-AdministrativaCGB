@@ -11,7 +11,8 @@ import { negado, MSG_NEGADO } from "./_lib/permissoes.js";
 import { cargaDoPainel } from "./ca-gerencial.js";
 
 export const GET = rota(comLogin(async (_req, q, u) => {
-  const pedida = (q.get("area") || "").toLowerCase();
+  let pedida = (q.get("area") || "").toLowerCase();
+  if (pedida === "custos") pedida = "financeiro";   // Custos abre com os dados e o acesso do Financeiro
   // Painel gerencial: as telas do Financeiro com só os dados da equipe da pessoa (montado em api/ca-gerencial.js)
   if (pedida === "gerencial") return cargaDoPainel(q, u);
   let area;

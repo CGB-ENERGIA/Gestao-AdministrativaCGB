@@ -106,6 +106,8 @@ export function modulosDe(u) {
   for (const a of ["financeiro", "patrimonio", "atendimento", "ti"]) {
     if (u.admin) m[a] = { nivel: "gestor" }; else if (u["ca_" + a]) m[a] = { nivel: u["ca_" + a] };
   }
+  // Custos (monitoramento): ambiente próprio na tela de opções, com o mesmo acesso do Financeiro (usa os dados e as chaves dele)
+  if (m.financeiro) m.custos = { nivel: m.financeiro.nivel };
   return m;
 }
 
