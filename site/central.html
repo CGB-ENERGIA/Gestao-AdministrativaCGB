@@ -6852,6 +6852,41 @@ CUS.exp=async function(){try{await lib(XLSX_URL);const {F,M}=CUS.fil();const t=C
 CUS.barra0=CUS.barra;
 CUS.barra=function(){return CUS.barra0()+'<div style="text-align:right;margin:4px 0 10px"><button type="button" data-cusexp style="padding:6px 14px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;font:inherit">Baixar em Excel</button></div>'};
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-cusexp]');if(b){e.preventDefault();CUS.exp()}});
+/* ===== CUSTOS · ajuste visual (regra indicadores-e-graficos): valor em milhões no cartão, exato ao passar o mouse, título com a conclusão ===== */
+CUS.mi=v=>(v<0?'-':'')+'R$ '+(Math.abs(v||0)/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' mi';
+CUS.cards=function(t){const k=(nm,v,c,s,ex)=>'<div class="cus-k '+(c||'')+'" title="'+(ex?esc(ex):'')+'"><span>'+nm+'</span><b>'+v+'</b>'+(s?'<small>'+s+'</small>':'')+'</div>';
+  return '<div class="cus-ks">'+k('Total a pagar',CUS.mi(t.apagar),'','',R(t.apagar))+k('Total baixado e oficina',CUS.mi(t.baix+t.ofi),'','baixado '+CUS.mi(t.baix)+' · oficina '+CUS.mi(t.ofi),R(t.baix+t.ofi))+k('Total meta',CUS.mi(t.meta),'','',R(t.meta))+k('Realizado (BPPOI)',CUS.mi(t.real),'','provisões descontadas: '+CUS.mi(t.prov),R(t.real))+
+    k('% da meta',CUS.pct(t.pct),CUS.cor(t),'',CUS.pct(t.pct))+k('Saldo',CUS.mi(t.saldo),t.saldo<0?'nao':'ate','',R(t.saldo))+'</div>'};
+PG.cus=(function(orig){return function(){const v=CUS.vazio();if(v)return v;const {F,M}=CUS.fil(),t=CUS.tot(F,M);
+  const html=orig();
+  const ok=t.pct!=null&&t.pct>=1;
+  const titulo=(ok?'Meta batida: ':'Abaixo da meta: ')+CUS.pct(t.pct)+' do previsto, saldo '+CUS.mi(t.saldo);
+  return html.replace(/<h2>Custos · visão geral<\/h2>/,'<h2>'+esc(titulo)+'</h2>')}})(PG.cus);
+/* ===== CUSTOS · rodada 2 (indicadores-e-graficos): Pareto, cascata, barra de meta por contrato, projeção em milhões ===== */
+CUS.topo5=function(F,M){const L=CUS.grupo(F,M,r=>r[7],m=>m[3]).sort((a,b)=>b[1].real-a[1].real);const tot=L.reduce((s,x)=>s+Math.max(0,x[1].real),0)||1;let acc=0;const top=L.slice(0,8);const mx=Math.max(1,...top.map(x=>x[1].real));
+  return '<div class="cus-bars">'+top.map(([k,t])=>{acc+=Math.max(0,t.real);return '<div class="cus-bar"><span>'+esc(k)+'</span><div class="cus-bt"><i style="width:'+(Math.max(0,t.real)/mx*100).toFixed(1)+'%"></i></div><b>'+CUS.mi(t.real)+'</b><small>'+(t.real/tot*100).toFixed(1)+'% · acum. '+(acc/tot*100).toFixed(0)+'%</small></div>'}).join('')+'</div><p class="tnota">Pareto: os primeiros itens explicam a maior parte do realizado. Total: '+CUS.mi(tot)+'.</p>'};
+CUS.cascata=function(t){const it=[['A pagar',t.apagar],['Baixado',t.baix],['Provisões',-t.prov],['Oficina',t.ofi]];let run=0;const W=760,H=230,mx=Math.max(1,t.apagar+t.baix+t.ofi,Math.abs(t.real));const y=v=>H-30-(v/mx)*(H-50);const bw=110,gap=(W-40-bw*6)/5;
+  const bars=[];const add=(nm,a,b,cor)=>{const x=20+bars.length*(bw+gap);const y1=y(Math.max(a,b)),y0=y(Math.min(a,b));bars.push('<rect x="'+x+'" y="'+y1+'" width="'+bw+'" height="'+Math.max(2,y0-y1)+'" rx="4" fill="'+cor+'"/><text x="'+(x+bw/2)+'" y="'+(y1-6)+'" text-anchor="middle" font-size="12" fill="currentColor">'+CUS.mi(b-a)+'</text><text x="'+(x+bw/2)+'" y="'+(H-8)+'" text-anchor="middle" font-size="12" fill="currentColor" opacity=".8">'+nm+'</text>')};
+  it.forEach(([nm,v])=>{const a=run;run+=v;add(nm,a,run,v<0?'#c0392b':'#8d1d31')});
+  add('Realizado',0,t.real,'#1f2a44');
+  return '<svg viewBox="0 0 '+W+' '+H+'" class="cus-g" role="img" aria-label="Como o realizado foi formado">'+bars.join('')+'</svg><p class="tnota">Realizado = a pagar + baixado − provisões + oficina.</p>'};
+CUS.bala=function(F,M){const L=CUS.grupo(F,M,r=>r[3]||'(sem contrato)',m=>m[1]||'(sem contrato)').filter(([k,x])=>x.meta>0||x.real>0);
+  return '<div class="cus-bars">'+L.map(([k,x])=>{const p=x.pct==null?0:x.pct;const w=Math.min(p,1.5)/1.5*100;const mk=1/1.5*100;return '<div class="cus-bar"><span>'+esc(k)+'</span><div class="cus-bt" style="position:relative"><i style="width:'+w.toFixed(1)+'%;background:'+(p>1?'#c0392b':p>=0.9?'#d98a00':'#3C9F18')+'"></i><em style="position:absolute;left:'+mk.toFixed(1)+'%;top:-3px;bottom:-3px;width:2px;background:currentColor"></em></div><b>'+CUS.pct(x.pct)+'</b><small>'+CUS.mi(x.real)+' de '+CUS.mi(x.meta)+'</small></div>'}).join('')+'</div><p class="tnota">Barra = realizado; o traço é a meta (100%).</p>'};
+PG.cus=(function(o){return function(){const v=CUS.vazio();if(v)return v;const {F,M}=CUS.fil(),t=CUS.tot(F,M);let h=o();
+  h=h.replace('<div class="panel"><div class="phd"><h3>Acumulado no ano</h3>','<div class="panel"><div class="phd"><h3>Como o realizado foi formado</h3><small>a pagar, baixado, provisões e oficina</small></div>'+CUS.cascata(t)+'</div><div class="panel"><div class="phd"><h3>Acumulado no ano</h3>');
+  return h}})(PG.cus);
+PG.cus_ct_bala=null;
+(function(){const o=PG['cus-ct'];PG['cus-ct']=function(){const v=CUS.vazio();if(v)return v;const h=o();const {F,M}=CUS.fil();return h.replace('</table></div>','</table></div></div><div class="panel"><div class="phd"><h3>Meta por contrato</h3><small>realizado contra a meta de cada contrato</small></div>'+CUS.bala(F,M))}})();
+(function(){const o=CUS.proj;CUS.proj=function(){return o()}})();
+/* ===== CUSTOS · polimento (impeccable, modo Operar): sem rótulo acima do título, números alinhados, foco visível ===== */
+CUS.topo=(t,s)=>'<div class="ubar"><div class="ubar-l"><span class="ubar-ic">'+ico('moeda')+'</span><div class="ubar-t"><h2>'+t+'</h2><span>'+s+'</span></div></div></div>';
+CUS.css3='<style>.cus-k b,.cus-t td{font-variant-numeric:tabular-nums}.cus-k:hover{box-shadow:0 6px 18px rgba(0,0,0,.12)}.cus-t tr[data-cusab]:focus-visible{outline:2px solid currentColor;outline-offset:-2px}</style>';
+CUS.css=CUS.css+CUS.css3;
+/* ===== CUSTOS · acabamento: projeção em milhões e avisos unidos numa faixa só ===== */
+(function(o){PG.cus=function(){let h=o();const p=CUS.proj();
+  if(p){h=h.replace(/(<span>Projeção do ano<\/span><b>)[^<]*(<\/b>)/,(m,a,b)=>a+CUS.mi(p.proj)+b)}
+  h=h.replace(/(<div class="note" style="border-left:4px solid #d98a00;background:#fff6e5;color:#6b4a00">[\s\S]*?<\/div>)(\s*<div class="note" style="border-left:4px solid #d98a00;background:#fff6e5;color:#6b4a00">[\s\S]*?<\/div>)+/,m=>{const txt=[...m.matchAll(/<div class="note"[^>]*>([\s\S]*?)<\/div>/g)].map(x=>x[1]).join('<br>');return '<div class="note" style="border-left:4px solid #d98a00;background:#fff6e5;color:#6b4a00">'+txt+'</div>'});
+  return h}})(PG.cus);
 /* ===== COMO USAR + SUGESTÕES: central de ajuda do sistema ===== */
 Object.assign(ICON,{ajuda:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.6"/><circle cx="12" cy="17" r=".6"/>',tela:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',img:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>',filtro:'<path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/>',ideia:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',play:'<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',livro:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/>'});
 PAGINAS.push({id:'ajuda',nm:'Como usar',sub:'Guia do sistema',ic:'ajuda',g:'Ajuda'},{id:'sugestoes',nm:'Sugestões e dúvidas',sub:'Fale com o administrador',ic:'ideia',g:'Ajuda'});
