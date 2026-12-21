@@ -3473,7 +3473,7 @@ const ASSUNTOS=[
   {k:'cus',nm:'Custos',sub:'Meta × realizado (monitoramento)',ic:'moeda',vs:[['','',[['Visão geral',['cus']],['Por gerencial',['cus-ger']],['Por contrato',['cus-ct']],['Mês a mês',['cus-mes']]]]]},
   {k:'banco',nm:'Banco de dados',sub:'Enviar arquivos e ver as bases',ic:'upload',vs:[['','',[['Situação das bases',['dados']],['Enviar arquivos',['atualiz']]]]]}];
 const ASS_NOME={'fin-aluguel':'Aluguel','fin-agua':'Água','fin-luz':'Luz','loc-aluguel':'Aluguel','loc-agua':'Água','loc-energia':'Luz'};
-const ETAPA_G=['Hospedagem / Alimentação','Controle de Locação','Equipe','Banco de dados'];
+const ETAPA_G=['Hospedagem / Alimentação','Controle de Locação','Custos','Equipe','Banco de dados'];
 const etpTem=id=>(id!=='eqp'||caEqp())&&PAGS().some(p=>p.id===id);
 /* visões e abas que a pessoa pode abrir (some o que ela não tem acesso) */
 const assVis=a=>a.vs.map(([nm,ic,abas])=>[nm,ic,abas.map(([n,ids])=>[n,ids.filter(etpTem)]).filter(([,ids])=>ids.length)]).filter(([,,abas])=>abas.length);
@@ -7099,7 +7099,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')ajxFechar()});
 /* ===== ÁREA: abrir a Central já filtrada por cartão (central.html?area=financeiro|patrimonio|ti|atendimento) ===== */
 const AREA=(()=>{let a='';try{a=(new URLSearchParams(location.search).get('area')||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')}catch(e){}
   const M={
-    financeiro:{nm:'Financeiro',sub:'Hospedagem, alimentação, locação e produtividade',gs:['Hospedagem / Alimentação','Controle de Locação','Equipe','Banco de dados'],mais:['ger-res','ger-aloj'],ini:'inicio'},
+    financeiro:{nm:'Financeiro',sub:'Hospedagem, alimentação, locação, custos e produtividade',gs:['Hospedagem / Alimentação','Controle de Locação','Custos','Equipe','Banco de dados'],mais:['ger-res','ger-aloj'],ini:'inicio'},
     patrimonio:{nm:'Patrimônio',sub:'Inventário, cronograma e bens',gs:['Patrimônio'],ini:'pat-painel'},
     ti:{nm:'Tecnologia (TI)',sub:'Custos, notas e aquisições',gs:['Setor de TI'],ini:'ti-custos'},
     atendimento:{nm:'Atendimento',sub:'Fale Conosco',gs:['Fale Conosco'],ini:'fc-painel'},
@@ -8387,7 +8387,7 @@ function render(){document.body.classList.toggle('ti-aba',/^#ti-/.test(location.
   {const p0=pag();if(p0&&p0.g==='Setor de TI'&&typeof tiPerfil==='function'&&tiPerfil()==='financeiro'&&!['ti-fin','ti-nota'].includes(p0.id)){location.hash='ti-fin';if(location.hash==='#ti-fin'&&pag().id!=='ti-fin')return}}
   const p=pag();railAberto=p.g;
   document.body.dataset.area=p.g;try{document.body.dataset.ass=((etapaDe(p)||{}).a||{}).k||''}catch(e){document.body.dataset.ass=''}const ehPat=p.g!=='Hospedagem / Alimentação';document.body.classList.toggle('portal',p.g==='Administrativo');document.body.classList.toggle('pat',ehPat);
-  {const fin=document.body.classList.contains('area-financeiro')||['Hospedagem / Alimentação','Controle de Locação','Equipe','Banco de dados'].includes(p.g);if(VISAO==='ah'&&(!fin||location.hash!==VIS_H))VISAO='fin';const ah=fin&&VISAO==='ah';document.body.classList.toggle('vis-ah',ah);
+  {const fin=document.body.classList.contains('area-financeiro')||['Hospedagem / Alimentação','Controle de Locação','Custos','Equipe','Banco de dados'].includes(p.g);if(VISAO==='ah'&&(!fin||location.hash!==VIS_H))VISAO='fin';const ah=fin&&VISAO==='ah';document.body.classList.toggle('vis-ah',ah);
   $('main').innerHTML=(ah?'<section data-pag="ah" class="upbi">'+PG.ahv()+'</section>':'<section data-pag="'+p.id+'" class="upbi">'+etapaBar(p)+(ehPat?PG[p.id]():tx(PG[p.id]()))+'</section>');if(ah)[...$('main').firstElementChild.children].forEach(c=>c.classList.add('ahn'));document.querySelectorAll('[data-modo]').forEach(b=>b.setAttribute('aria-pressed',!ah&&b.dataset.modo===MODO));const bv=$('b-vis');if(bv){bv.hidden=!fin;bv.setAttribute('aria-pressed',ah)}}
   $('tituloTop').textContent=p.g==='Equipe'?'Produtividade da equipe':p.g==='Ajuda'?(p.id==='sugestoes'?'Sugestões e dúvidas':'Como usar'):p.g==='Banco de dados'?'Banco de dados':p.g==='Controle de Locação'?(etapaDe(p)?'Alojamentos e locações':'Controle de Locação'):p.g==='Setor de TI'?'Setor de TI':p.g==='Administrativo'?'Administrativo':p.g==='Fale Conosco'?'Central do Fale Conosco':p.g==='Painel gerencial'?'Painel gerencial':p.g==='Custos'?'Monitoramento de custos':ehPat?'Central de Patrimônio':isA()?'Central de Alimentação':'Central de Hospedagem';document.title=$('tituloTop').textContent+' · CGB';
   document.querySelectorAll('[data-modo]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.modo===MODO&&VISAO!=='ah'));
