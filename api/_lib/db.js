@@ -1,12 +1,20 @@
-// Conexão com o Neon para as funções da Vercel (driver HTTP, próprio para serverless).
+// Conexão com o banco para as funções da Vercel.
 // A DATABASE_URL vem das variáveis de ambiente da Vercel (ou do .env, no teste local).
+//   Supabase (endereço *.supabase.com/co): driver pg com poucas conexões; o usuário gestao_app já entra na área "gestao".
+//   Neon (endereço *.neon.tech): driver HTTP do Neon, como antes.
 import { neon } from "@neondatabase/serverless";
+import pg from "pg";
 
 let _sql;
 export function sql() {
   if (!_sql) {
-    if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL não configurada.");
-    _sql = neon(process.env.DATABASE_URL);
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error("DATABASE_URL não configurada.");
+    if (/neon\.tech/.test(url)) _sql = neon(url);
+    else {
+      const pool = new pg.Pool({ connectionString: url.replace(/[?&]sslmode=[^&]*/, ""), ssl: { rejectUnauthorized: false }, max: 3, idleTimeoutMillis: 10_000 });
+      _sql = { query: (texto, params) => pool.query(texto, params).then(r => r.rows) };
+    }
   }
   return _sql;
 }

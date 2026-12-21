@@ -19,3 +19,4 @@ central-administrativa/fonte/loc/
 # O site publica site/central.html SEM dados; os dados vão para o Neon com "npm run central:banco".
 central-administrativa/site/
 central-administrativa/fonte/dados/
+.env.supabase
