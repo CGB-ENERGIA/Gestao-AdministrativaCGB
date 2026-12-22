@@ -3457,11 +3457,12 @@ const AMB_ACESSO = [
   { k: "contratacoes", nome: "Contratações", niveis: ACESSO_CT, padrao: "usuario", total: true },
   { k: "horas", nome: "Horas Extras", niveis: ACESSO_HE, padrao: "usuario", total: false },
   { k: "financeiro", nome: "Financeiro", niveis: ACESSO_CA, padrao: "usuario", total: true },
+  { k: "custos", nome: "Custos", niveis: { usuario: ACESSO_CA.usuario }, padrao: "usuario", total: true },
   { k: "patrimonio", nome: "Patrimônio", niveis: ACESSO_CA, padrao: "usuario", total: true },
   { k: "atendimento", nome: "Atendimento", niveis: ACESSO_CA, padrao: "usuario", total: true },
   { k: "ti", nome: "Tecnologia (TI)", niveis: ACESSO_CA, padrao: "usuario", total: true }
 ];
-const CA_KEYS = ["financeiro", "patrimonio", "atendimento", "ti"];
+const CA_KEYS = ["financeiro", "patrimonio", "atendimento", "ti", "custos"];
 const iniciaisDe = n => String(n || "").split(" ").filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
 // ====== Gestão de usuários: Pessoas | Perfis | Auditoria | Acessos ======
 // Tudo o que o painel faz passa por /api/usuarios, /api/perfis e /api/auditoria (o servidor é quem decide; a tela só mostra).
@@ -3598,6 +3599,7 @@ function guFicha() {
   const euPrincipal = state.usu.eu && state.usu.eu.principal, haPrincipal = state.usu.usuarios.some(x => x.principal);
   const travaAdm = eu || u.principal || (haPrincipal && !euPrincipal);
   const linhaAmb2 = a => {
+    if (a.k === "custos" && u.financeiro && !u.admin) return `<div class="amb-lin on"><span class="sw-fixa"><i></i><b>${a.nome}</b></span><span class="muted amb-nv">Já vê, porque tem o Financeiro</span></div>`;
     if (u.admin && a.total) return `<div class="amb-lin on"><span class="sw-fixa"><i></i><b>${a.nome}</b></span><span class="muted amb-nv">Acesso total (administrador)</span></div>`;
     const atual = lu[a.k] || "";
     if (a.k === "folgas" && !atual && lu.medidas) return `<div class="amb-lin on"><label class="sw"><input type="checkbox" data-sw="${a.k}" data-id="${u.id}"><i></i><b>${a.nome}</b></label><span class="muted amb-nv">Já tem pelo papel em Medidas Disciplinares</span></div>`;

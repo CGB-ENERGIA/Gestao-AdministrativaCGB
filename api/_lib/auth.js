@@ -42,7 +42,7 @@ export async function encerrarSessao(request) {
 export const ipDe = request => (request.headers.get("x-forwarded-for") || "").split(",")[0].trim() || null;
 
 // Usuário da sessão atual (ou null)
-const CAMPOS_BASE = `u.id, u.usuario, u.nome, u.perfil, u.admin, u.contratacoes, u.horas_extras, u.ca_financeiro, u.ca_patrimonio, u.ca_atendimento, u.ca_ti, u.ca_eqp, u.ca_upd, u.chave_pessoa, u.trocar_senha`;
+const CAMPOS_BASE = `u.id, u.usuario, u.nome, u.perfil, u.admin, u.contratacoes, u.horas_extras, u.ca_financeiro, u.ca_patrimonio, u.ca_atendimento, u.ca_ti, u.ca_custos, u.ca_eqp, u.ca_upd, u.chave_pessoa, u.trocar_senha`;
 // Colunas da gestão de usuários (perfis, exceções, suspensão). Se o banco ainda não tiver as tabelas novas, cai na consulta antiga
 // e o site continua funcionando como antes; tenta de novo a cada minuto.
 const CAMPOS_NOVOS = `, u.principal, u.perfil_acesso, u.ger_papel, u.folgas,
@@ -108,6 +108,7 @@ export function modulosDe(u) {
   }
   // Custos (monitoramento): ambiente próprio na tela de opções, com o mesmo acesso do Financeiro (usa os dados e as chaves dele)
   if (m.financeiro) m.custos = { nivel: m.financeiro.nivel };
+  else if (u.ca_custos) m.custos = { nivel: "usuario" };   // só ver o Custos, sem o restante do Financeiro
   return m;
 }
 

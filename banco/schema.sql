@@ -489,6 +489,8 @@ alter table usuarios add column if not exists ca_financeiro text;
 alter table usuarios add column if not exists ca_patrimonio text;
 alter table usuarios add column if not exists ca_atendimento text;
 alter table usuarios add column if not exists ca_ti text;
+-- ver só o Custos, sem o restante do Financeiro
+alter table usuarios add column if not exists ca_custos text check (ca_custos is null or ca_custos = 'usuario');
 alter table usuarios drop constraint if exists usuarios_ca_check;
 alter table usuarios add constraint usuarios_ca_check check (
   (ca_financeiro is null or ca_financeiro in ('usuario', 'gestor')) and (ca_patrimonio is null or ca_patrimonio in ('usuario', 'gestor')) and

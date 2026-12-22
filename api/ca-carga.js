@@ -12,12 +12,15 @@ import { cargaDoPainel } from "./ca-gerencial.js";
 
 export const GET = rota(comLogin(async (_req, q, u) => {
   let pedida = (q.get("area") || "").toLowerCase();
-  if (pedida === "custos") pedida = "financeiro";   // Custos abre com os dados e o acesso do Financeiro
+  // Custos abre com os dados do Financeiro. Quem tem só o Custos recebe a mesma carga sem os dados pessoais.
+  const soCustos = pedida === "custos" && !u.modulos.financeiro && !!u.modulos.custos;
+  if (pedida === "custos") pedida = "financeiro";
   // Painel gerencial: as telas do Financeiro com só os dados da equipe da pessoa (montado em api/ca-gerencial.js)
   if (pedida === "gerencial") return cargaDoPainel(q, u);
   let area;
+  // (soCustos segue para a página, que então só pede ao banco a coleção de custos)
   if (AREAS_CA.includes(pedida)) {
-    if (!u.modulos[pedida]) return erro("Seu acesso não inclui esta área da Central.", 403);
+    if (!u.modulos[pedida] && !soCustos) return erro("Seu acesso não inclui esta área da Central.", 403);
     if (negado(u, pedida + ".ver")) return erro(MSG_NEGADO, 403);
     area = pedida;
   } else if (!pedida && u.admin) {
@@ -29,10 +32,10 @@ export const GET = rota(comLogin(async (_req, q, u) => {
 
   const [c] = await consulta("select conteudo from ca_carga where area = $1", [area]);
   if (!c) return erro("Os dados da Central ainda não foram carregados no banco (npm run central:banco).", 404);
-  const nivel = u.admin ? "gestor" : u.modulos[area].nivel;
-  const acesso = encodeURIComponent(JSON.stringify({ id: u.id, nome: u.nome, admin: !!u.admin, area, nivel, eqp: !!u.eqp, upd: !!u.upd }));
+  const nivel = u.admin ? "gestor" : soCustos ? "usuario" : u.modulos[area].nivel;
+  const acesso = encodeURIComponent(JSON.stringify({ id: u.id, nome: u.nome, admin: !!u.admin, area, nivel, eqp: !!u.eqp, upd: !!u.upd, soCustos }));
   // A carga gravada antes de 03/12 ainda trazia alguns nomes de outras áreas: limpa de novo antes de entregar
-  const corpo = area === "admin" ? c.conteudo : gzipSync(JSON.stringify(cargaDaArea(JSON.parse(gunzipSync(c.conteudo)), area)));
+  const corpo = area === "admin" ? c.conteudo : gzipSync(JSON.stringify(cargaDaArea(JSON.parse(gunzipSync(c.conteudo)), soCustos ? "custos" : area)));
   return new Response(corpo, { headers: {
     "content-type": "application/json; charset=utf-8", "content-encoding": "gzip",
     "cache-control": "private, no-store", "x-ca-acesso": acesso } });

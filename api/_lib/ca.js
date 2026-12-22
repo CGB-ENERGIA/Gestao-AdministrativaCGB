@@ -18,7 +18,7 @@ const CHAVES = new Set(["cfg", "partes", "eqp"]);
 export const areaDaColecao = col => (AREAS_CA.includes(DONO[col]) && !CHAVES.has(col) ? DONO[col] : null);
 
 // Tem acesso a pelo menos uma área da Central?
-export const temCentral = u => !!u.admin || AREAS_CA.some(a => u.modulos[a]);
+export const temCentral = u => !!u.admin || AREAS_CA.some(a => u.modulos[a]) || !!u.modulos.custos;
 
 // Pode LER a coleção? (sug: cada um lê só a sua; isso é filtrado na rota)
 export function podeLer(u, col) {
@@ -28,6 +28,7 @@ export function podeLer(u, col) {
   if (d === "admin") return false;
   if (col === "eqp") return !!u.eqp;
   if (d === "comum") return temCentral(u);
+  if (col === "cus" && u.modulos.custos) return true;   // quem recebeu só o Custos lê os dados de custos
   return !!u.modulos[d];
 }
 
