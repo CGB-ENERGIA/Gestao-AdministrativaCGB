@@ -7537,7 +7537,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&CUS.sel&&document.q
 '@media(max-width:600px){#main .cus-dense .panel.cus-lista{top:0;bottom:0;width:100vw;border-radius:0!important}}@media print{.cus-veu,.cus-x{display:none}#main .cus-dense .panel.cus-lista{position:static!important;transform:none;width:auto}}'].join('');document.head.appendChild(st)})();
 
 /* ----- Financeiro · cores mais fortes (só aparência; não mexe em conteúdo nem em cálculo) ----- */
-(()=>{const P='body:is([data-area^="Hospedagem"],[data-area="Controle de Locação"],[data-area="Equipe"]) #main';
+(()=>{const P='body:is([data-area^="Hospedagem"],[data-area="Controle de Locação"],[data-area="Equipe"],[data-area="Setor de TI"]) #main';
 const cor=['#a3123a','#d9560b','#0b63c4','#128a4a','#7427b8'];
 const css=[P+' .panel{--fc:'+cor[0]+';border:2px solid var(--fc)!important;border-radius:16px!important;box-shadow:0 8px 20px color-mix(in srgb,var(--fc) 22%,transparent)!important}',
 ...cor.map((c,i)=>P+' .panel:nth-of-type(5n+'+(i+1)+'){--fc:'+c+'}'),
@@ -7559,6 +7559,11 @@ P+' .ass-v a.on *{color:#fff!important;-webkit-text-fill-color:#fff}',
 'html[data-tema="escuro"] '+P+' .ass-v a:not(.on){color:#f3dbe1!important}',
 'html[data-tema="escuro"] '+P+' .ass-v a:not(.on):hover{background:#3a1821!important}',
 P+' .vgh{background:linear-gradient(120deg,#2b0210 0%,#8a0c2e 55%,#d0174a 100%)!important;box-shadow:0 14px 30px rgba(163,18,58,.35)!important}',
+P+' :is(.timinis,.tifk)>*{--fc:#a3123a;background:color-mix(in srgb,var(--fc) 11%,#fff)!important;border:2px solid var(--fc)!important;border-top-width:8px!important;border-radius:16px!important}',
+...cor.map((c,i)=>P+' :is(.timinis,.tifk)>*:nth-child('+(i+1)+'){--fc:'+c+'}'),
+'html[data-tema="escuro"] '+P+' :is(.timinis,.tifk)>*{background:color-mix(in srgb,var(--fc) 22%,#14080b)!important}',
+P+' .tiban{background:linear-gradient(120deg,#2b0210,#8a0c2e 55%,#d0174a)!important;box-shadow:0 14px 30px rgba(163,18,58,.35)!important}',
+'html[data-tema="escuro"] '+P+' :is(.timinis,.tifk)>* *{color:#fff!important;-webkit-text-fill-color:#fff}',
 '@media print{'+P+' .panel{box-shadow:none!important}}'];
 const st=document.createElement('style');st.textContent=css.join('');document.head.appendChild(st)})();
 
