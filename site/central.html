@@ -3470,7 +3470,7 @@ const ASSUNTOS=[
     ['Painel gerencial','pin',[['Alojamentos da equipe',['ger-aloj']]]],
     ['Lançar e conferir','cad',[['Contas do mês',['loc-aluguel','loc-agua','loc-energia']],['Imóveis e alojamentos',['loc-cad']]]]]},
   {k:'eqp',nm:'Produtividade da equipe',sub:'acesso autorizado',ic:'equipe',vs:[['','',[['Produtividade',['eqp']]]]]},
-  {k:'cus',nm:'Custos',sub:'Meta × realizado (monitoramento)',ic:'moeda',vs:[['','',[['Visão geral',['cus']],['Por gerencial',['cus-ger']],['Por contrato',['cus-ct']],['Mês a mês',['cus-mes']]]]]},
+  {k:'cus',nm:'Custos',sub:'Meta × realizado (monitoramento)',ic:'moeda',vs:[['','',[['Visão geral',['cus']],['Onde gastamos',['cus-ger']],['Por contrato',['cus-ct']],['Mês a mês',['cus-mes']],['Fornecedores',['cus-forn']]]]]},
   {k:'banco',nm:'Banco de dados',sub:'Enviar arquivos e ver as bases',ic:'upload',vs:[['','',[['Situação das bases',['dados']],['Enviar arquivos',['atualiz']]]]]}];
 const ASS_NOME={'fin-aluguel':'Aluguel','fin-agua':'Água','fin-luz':'Luz','loc-aluguel':'Aluguel','loc-agua':'Água','loc-energia':'Luz'};
 const ETAPA_G=['Hospedagem / Alimentação','Controle de Locação','Custos','Equipe','Banco de dados'];
@@ -4772,7 +4772,7 @@ function dFontes(){const h=DS.hosp,a=DS.alim,ult=t=>t?Math.floor(t/864e5):null;
   {k:'metas-h',nm:'Metas de hospedagem',ic:'alvo',env:'site',arq:'Planilha de metas 2026 · colunas CODCCUSTO, ANOMES e HOSPEDAGEM',at:[['inicio','Consumo da meta e acumulado no ano'],['onde','Gerências e centros de custo']],dt:'2026',reg:'12 meses',freq:'Quando a meta mudar',sub:''},
   {k:'metas-a',nm:'Metas de alimentação',ic:'alvo',env:'site',arq:'Planilha de metas 2026 · colunas CODCCUSTO, ANOMES e ALIMENTAÇÃO',at:[['inicio','Consumo da meta (modo Alimentação)']],dt:'2026',reg:'12 meses',freq:'Quando a meta mudar',sub:''},
   {k:'cp',nm:'Contas a Pagar e Baixados',ic:'moeda',env:'site',arq:'BD_Contas_A_Pagar_E_Baixados.xlsx (exportação do sistema)',at:[['eqp','Produtividade da equipe'],['loc-aluguel','Locação · aluguel previsto × pago'],['loc-agua','Locação · água paga'],['loc-energia','Locação · energia paga']],dt:cpUlt?mesNome(cpUlt):'–',reg:N(Object.keys(LOC.grp).length)+' fornecedores de aluguel',freq:'Todo mês, depois das baixas',sub:'Pelo site atualiza a Produtividade da equipe. Os pagamentos de aluguel, água e energia da Locação são atualizados pelo administrador do sistema (os nomes dos fornecedores não ficam no site).'},
-  {k:'cus',nm:'Custos (monitoramento)',ic:'moeda',env:'site',arq:'BD Contas a Pagar, Provisões, Oficina interna, Metas, Gerência e Gerenciais (as mesmas do Power BI)',at:[['cus','Custos · visão geral'],['cus-ger','Por gerencial'],['cus-ct','Por contrato'],['cus-mes','Mês a mês']],dt:(()=>{const u=Object.values(CUS.D).map(d=>d.at||0).sort().pop();return u?dDia(new Date(u).toISOString()):'–'})(),reg:N((CUS.F||[]).length)+' linhas somadas',freq:'Toda semana, junto com o Contas a Pagar',sub:'Envie em Banco de atualizações → Custos.'},
+  {k:'cus',nm:'Custos (monitoramento)',ic:'moeda',env:'site',arq:'BD Contas a Pagar, Provisões, Oficina interna, Metas, Gerência e Gerenciais (as mesmas do Power BI)',at:[['cus','Resumo de custos'],['cus-ger','Onde gastamos'],['cus-ct','Por contrato'],['cus-mes','Mês a mês']],dt:(()=>{const u=Object.values(CUS.D).map(d=>d.at||0).sort().pop();return u?dDia(new Date(u).toISOString()):'–'})(),reg:N((CUS.F||[]).length)+' linhas somadas',freq:'Toda semana, junto com o Contas a Pagar',sub:'Envie em Banco de atualizações → Custos.'},
   {k:'loc',nm:'Cadastro de imóveis (locação)',ic:'chave',env:'cadastro',arq:'Imóveis e contas cadastrados no próprio site (o histórico veio da PLANILHA DE LOCAÇÃO 2026)',at:[['loc-cad','Imóveis e alojamentos'],['loc-busca','Histórico do imóvel'],['loc-aluguel','Aluguel e contratos'],['loc-agua','Água'],['loc-energia','Energia']],dt:mesNome(L_M3[L_M3.length-1]),reg:N(LOC.imv.length)+' imóveis',freq:'A cada conta ou contrato novo',sub:'Cadastre em Controle de Locação → Imóveis e alojamentos. CPF/CNPJ e telefone não entram no site.'},
   {k:'ti',nm:'Setor de TI · compras',ic:'pc',env:'cadastro',arq:'Notas e compras cadastradas no próprio site (o histórico veio da planilha Controle de Gastos T.I.C)',at:[['ti-custos','Painel de custos'],['ti-fin','Painel do financeiro'],['ti-notas','Notas e prestação de contas']],dt:tiUlt?dDia(tiUlt):'–',reg:N(tiN.length)+' compras',freq:'A cada compra',sub:'Não precisa enviar planilha: cadastre a nota em Setor de TI.'},
   {k:'pat',nm:'Patrimônio',ic:'caixa',env:'claude',arq:'Planilhas do inventário 2026 (inventário, cadastro e validação)',at:[['pat','Páginas do Patrimônio']],dt:dDia((RAW.pat||{}).gerado),reg:N(((RAW.pat||{}).inv||[]).length)+' itens inventariados',freq:'A cada rodada do inventário',sub:''},
@@ -4867,9 +4867,9 @@ function gfAplicar(){document.querySelectorAll('.gfgav,.gffundo').forEach(x=>x.r
   /* chips dos filtros ativos */
   const ch=document.createElement('div');ch.className='tichips gfchips';
   ativos.forEach(s=>{const sp=document.createElement('span');sp.className='chipf';sp.innerHTML='<small>'+esc(lab(s))+'</small>'+esc(s.options[s.selectedIndex].text)+'<button type="button" aria-label="Remover filtro">×</button>';sp.querySelector('button').onclick=()=>{s.value='';s.dispatchEvent(new Event('change',{bubbles:true}))};ch.appendChild(sp)});
-  const limpar=()=>{const lb=bars.map(b=>b.querySelector('[data-pflimpa],[data-fflimpa]')).find(Boolean);if(lb){lb.click();return}if(bar.classList.contains('lfil')&&typeof LF!=='undefined'){LF.b='';LF.ct='';LF.mes='';render();return}ativos.forEach(s=>{s.value='';s.dispatchEvent(new Event('change',{bubbles:true}))})};
+  const limpar=()=>{if(ativos.some(s=>s.dataset.cusf)){Object.assign(CUS.f,{mes:'',gn:'',cc:'',ct:'',dg:'',dga:''});CUS.d=[];render();return}const lb=bars.map(b=>b.querySelector('[data-pflimpa],[data-fflimpa]')).find(Boolean);if(lb){lb.click();return}if(bar.classList.contains('lfil')&&typeof LF!=='undefined'){LF.b='';LF.ct='';LF.mes='';render();return}ativos.forEach(s=>{s.value='';s.dispatchEvent(new Event('change',{bubbles:true}))})};
   if(ativos.length){const b=document.createElement('button');b.type='button';b.className='tilimpa';b.textContent='Limpar tudo';b.onclick=limpar;ch.appendChild(b)}
-  bar.parentNode.insertBefore(ch,bar);
+  if(!ativos.some(s=>s.dataset.cusf))bar.parentNode.insertBefore(ch,bar);
   /* gaveta */
   const corpo=document.createElement('div');corpo.className='tigav-b';
   bars.forEach(b=>[...b.children].forEach(c=>{if(c.matches('[data-pflimpa],[data-fflimpa]'))return;corpo.appendChild(c)}));
@@ -6691,8 +6691,8 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!f.matches('[da
    Contrato (CT) sai do centro de custo: 2.127 → CT.127, 2.169 → CT.169, 2.170 → CT.170. Gerência sai da planilha GERÊNCIA (COD CUSTO).
    As metas por contrato não mudam com o filtro de gerência/centro de custo; as metas por gerência mudam (igual ao Power BI).
    Banco: coleção "cus" · documentos cp-AAAA, prov-AAAA, ofi-AAAA (um por ano), metas, ger, gerais. Cada envio de lançamentos troca só os meses que vieram no arquivo. */
-PAGINAS.push({id:'cus',nm:'Custos · visão geral',sub:'Meta × realizado',ic:'moeda',g:'Custos'},{id:'cus-ger',nm:'Custos por gerencial',sub:'Meta × realizado por gerencial',ic:'moeda',g:'Custos'},
-  {id:'cus-ct',nm:'Custos por contrato',sub:'Meta × realizado por contrato',ic:'moeda',g:'Custos'},{id:'cus-mes',nm:'Custos mês a mês',sub:'Meta × realizado por mês',ic:'moeda',g:'Custos'});
+PAGINAS.push({id:'cus',nm:'Resumo de custos',sub:'Meta × realizado e pontos de atenção',ic:'moeda',g:'Custos'},{id:'cus-ger',nm:'Onde gastamos',sub:'Da gerência até o gasto',ic:'moeda',g:'Custos'},
+  {id:'cus-ct',nm:'Custos por contrato',sub:'Meta × realizado por contrato',ic:'moeda',g:'Custos'},{id:'cus-mes',nm:'Custos mês a mês',sub:'Meta × realizado por mês',ic:'moeda',g:'Custos'},{id:'cus-forn',nm:'Fornecedores',sub:'Maiores e quem subiu',ic:'moeda',g:'Custos'});
 GRUPO_ICO['Custos']='moeda';GRUPO_SUB['Custos']='Monitoramento de custos';
 const CUS={D:{},ok:false,carregando:true,erro:'',f:{ano:'',mes:'',gn:'',cc:'',ct:'',dg:'',dga:''},abre:{}};
 CUS.KS={cp:'Contas a Pagar e Baixados',prov:'Provisões',ofi:'Oficina interna',metas:'Metas',ger:'Gerência dos centros de custo',gerais:'Gerenciais'};
@@ -6728,30 +6728,41 @@ CUS.ler={
           achou++;A.slice(i+1).forEach(l=>{if(!l)return;const ga=CUS.txt(l[j0+2]);if(!ga)return;const ct=CUS.txt(l[j0]).replace(/ /g,''),dg=CUS.txt(l[j0+1]),gn=jg>=0?CUS.txt(l[jg]):'';
             meses.forEach(([j,m])=>{const v=l[j];if(typeof v==='number'&&v)out.push([m,ct,dg,ga,gn,Math.round(v*100)/100]);else if(typeof v==='string'&&CUS.num(v))out.push([m,ct,dg,ga,gn,CUS.num(v)])})})});break}}
     if(!achou)throw new Error('não achei as tabelas de metas (colunas CT, DESC_GER, DESC_GER_ANALI e os meses)');return out},
-  ger(wb){const t=CUS.aba(wb,['COD CUSTO','GERÊNCIA'],'GERÊNCIA')||CUS.aba(wb,['CODCCUSTO','GERENCIA']);if(!t)throw new Error('não achei as colunas COD CUSTO, CCUSTO e GERÊNCIA');const H=t.H,o={};
+  ger(wb){if(CUS.aba(wb,['ANOMES']))throw new Error('esta é uma planilha de lançamentos, não a de gerência dos centros de custo');const t=CUS.aba(wb,['COD CUSTO','GERÊNCIA'],'GERÊNCIA')||CUS.aba(wb,['CODCCUSTO','GERENCIA']);if(!t)throw new Error('não achei as colunas COD CUSTO, CCUSTO e GERÊNCIA');const H=t.H,o={};
     const ic=H['COD CUSTO']!=null?H['COD CUSTO']:H.CODCCUSTO,ig=H['GERÊNCIA']!=null?H['GERÊNCIA']:H.GERENCIA;t.A.slice(t.i+1).forEach(r=>{if(!r)return;const c=CUS.txt(r[ic]);if(c)o[c]=[CUS.txt(r[ig]),CUS.txt(r[H.CCUSTO])]});if(!Object.keys(o).length)throw new Error('a planilha de gerência está vazia');return o},
-  gerais(wb){const t=CUS.aba(wb,['DESC_GER','DESC_GER_ANALI'],'Sheet');if(!t)throw new Error('não achei as colunas DESC_GER e DESC_GER_ANALI');const o={};t.A.slice(t.i+1).forEach(r=>{if(!r)return;const a=CUS.txt(r[t.H.DESC_GER_ANALI]);if(a)o[a]=CUS.txt(r[t.H.DESC_GER])});return o}
+  gerais(wb){if(CUS.aba(wb,['ANOMES'])||CUS.aba(wb,['CT','DESC_GER_ANALI']))throw new Error('esta é uma planilha de lançamentos, não a de gerenciais');const t=CUS.aba(wb,['DESC_GER','DESC_GER_ANALI'],'Sheet');if(!t)throw new Error('não achei as colunas DESC_GER e DESC_GER_ANALI');const o={};t.A.slice(t.i+1).forEach(r=>{if(!r)return;const a=CUS.txt(r[t.H.DESC_GER_ANALI]);if(a)o[a]=CUS.txt(r[t.H.DESC_GER])});return o}
 };
 CUS.porAno=k=>Object.keys(CUS.D).filter(id=>id.startsWith(k+'-')).sort();
 CUS.linhas=k=>{let r=[];CUS.porAno(k).forEach(id=>{r=r.concat((CUS.D[id].r)||[])});return r};
-CUS.carregar=async function(){try{if(!DBX){CUS.carregando=false;return}const s=await DBX.collection('cus').get();const D={};s.forEach(d=>{const x=d.data();if(x&&x.j)D[d.id]={r:JSON.parse(x.j),at:x.at,arq:x.arq}});CUS.D=D;CUS.ok=true}catch(e){CUS.erro=String(e.message||e)}CUS.carregando=false;CUS.prep();if(/^#(cus|atualiz|dados)/.test(location.hash))render()};
+CUS.lerDoc=async function(id){const d=await DBX.doc('cus/'+id).get(),x=d.exists&&d.data();if(x&&x.j)CUS.D[id]={r:JSON.parse(x.j),at:x.at,arq:x.arq}};
+CUS.carregar=async function(){try{if(!DBX){CUS.carregando=false;return}const y=new Date().getFullYear(),ids=['metas','ger','gerais'];[y-1,y,y+1].forEach(a=>['cp','prov','ofi','forn'].forEach(k=>ids.push(k+'-'+a)));await Promise.all(ids.map(CUS.lerDoc));CUS.ok=true}catch(e){CUS.erro=String(e.message||e)}CUS.carregando=false;CUS.prep();if(/^#(cus|atualiz|dados)/.test(location.hash))render()};
+CUS.ate=()=>{const m=(CUS.F||[]).filter(r=>r[0]==='c'&&r[1].slice(0,4)===CUS.f.ano).map(r=>r[1]).sort().pop();return m?CUS.MN[+m.slice(5)-1]+'/'+m.slice(0,4):'—'};
+/* mesmo período do ano anterior, com os mesmos filtros e meses completos */
+CUS.antes=function(){const ant=String(+CUS.f.ano-1);let ms=CUS.completos().map(m=>m.slice(5));if(CUS.f.mes)ms=ms.includes(CUS.f.mes)?[CUS.f.mes]:[];if(!ms.length||!CUS.FA)return null;
+  const soma=(ano)=>{const F0=CUS.F;CUS.F=CUS.FA;const F=CUS.fil(Object.assign({},CUS.f,{ano,mes:''})).F.filter(r=>ms.includes(r[1].slice(5)));CUS.F=F0;return F};
+  const A=soma(ant);if(new Set(A.filter(r=>r[0]==='c').map(r=>r[1])).size<ms.length)return null;const va=CUS.tot(A,[]).real,vh=CUS.tot(soma(CUS.f.ano),[]).real;return va>0?{ano:ant,meses:ms.length,valor:va,dif:vh/va-1}:null};
 setTimeout(function esp(n){n=n||0;let ok=false;try{ok=!!DBX}catch(e){}if(ok){setTimeout(CUS.carregar,700);return}if(n>40){CUS.carregando=false;CUS.prep();return}setTimeout(()=>esp(n+1),500)},500);
 CUS.gravarDoc=async function(id,r,arq){const at=Date.now();CUS.D[id]={r,at,arq};if(DBX&&caUpd()){await DBX.doc('cus/'+id).set({j:JSON.stringify(r),at,arq});return true}return false};
 /* envio: lançamentos trocam só os meses que vieram no arquivo; metas, gerência e gerenciais trocam tudo */
 CUS.enviar=async function(k,files){if(!files||!files.length)return;const nomes=[...files].map(f=>f.name).join(', ');
   try{toast('Lendo '+nomes+'...');if(typeof XLSX==='undefined'){try{await lib(XLSX_URL)}catch(e){}}if(typeof XLSX==='undefined')throw new Error('não consegui carregar o leitor de Excel; verifique a conexão');
     let banco=false,res='';
-    if(k==='cp'||k==='prov'||k==='ofi'){let novas=[];for(const f of files){const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});novas=novas.concat(CUS.ler[k](wb))}
+    if(k==='cp'||k==='prov'||k==='ofi'){let novas=[],forn=[];for(const f of files){const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});novas=novas.concat(CUS.ler[k](wb));if(k==='cp')forn=forn.concat(CUS.ler.forn(wb))}
       if(!novas.length)throw new Error('nenhum lançamento encontrado');const meses=new Set(novas.map(r=>r[0])),anos=[...new Set(novas.map(r=>r[0].slice(0,4)))].sort();
+      const soma=novas.reduce((s,r)=>s+r[4]+(k==='cp'?r[5]:0),0);if(!confirm(CUS.KS[k]+'\nMeses: '+[...meses].sort().map(m=>m.slice(5)+'/'+m.slice(2,4)).join(', ')+'\nTotal: '+R(soma)+'\n\nConfere com a planilha? Os meses acima serão substituídos.')){toast('Envio cancelado. Nada foi gravado.');return}
+      if(DBX)for(const a of anos)for(const id of [k+'-'+a].concat(forn.length?['forn-'+a]:[]))if(!CUS.D[id])await CUS.lerDoc(id);
+      if(forn.length)for(const a of anos){const id='forn-'+a,velho=((CUS.D[id]||{}).r||[]).filter(r=>!meses.has(r[0]));await CUS.gravarDoc(id,velho.concat(forn.filter(r=>r[0].slice(0,4)===a)),nomes)}
       for(const a of anos){const id=k+'-'+a,velho=((CUS.D[id]||{}).r||[]).filter(r=>!meses.has(r[0]));banco=await CUS.gravarDoc(id,velho.concat(novas.filter(r=>r[0].slice(0,4)===a)),nomes)||banco}
       res=N(novas.length)+' linhas somadas · '+[...meses].sort().map(m=>m.slice(5)+'/'+m.slice(2,4)).join(', ')}
-    else{const wb=XLSX.read(await files[0].arrayBuffer(),{type:'array',cellDates:true});const d=CUS.ler[k](wb);banco=await CUS.gravarDoc(k,d,files[0].name);res=Array.isArray(d)?N(d.length)+' valores':N(Object.keys(d).length)+' itens'}
+    else{const wb=XLSX.read(await files[0].arrayBuffer(),{type:'array',cellDates:true});const d=CUS.ler[k](wb);const qt=x=>Array.isArray(x)?x.length:Object.keys(x||{}).length;if(!qt(d))throw new Error('a planilha não tem nenhuma linha');
+      if(!confirm(CUS.KS[k]+'\nArquivo: '+files[0].name+'\nNovo: '+N(qt(d))+' itens · Atual: '+N(qt((CUS.D[k]||{}).r))+' itens\n\nA lista atual será substituída. Continuar?')){toast('Envio cancelado. Nada foi gravado.');return}
+      banco=await CUS.gravarDoc(k,d,files[0].name);res=Array.isArray(d)?N(d.length)+' valores':N(Object.keys(d).length)+' itens'}
     CUS.prep();toast((banco?'Pronto! ':'Modo de teste (só nesta tela): ')+CUS.KS[k]+' atualizado · '+res)}
   catch(e){toast('Não foi possível ler: '+(e.message||e))}render()};
 /* junta tudo numa lista só: [tipo, mes, cc, ct, gerencia, ccusto, desc_ger, desc_ger_anali, v1, v2] · tipo: c=contas, p=provisões, o=oficina */
 CUS.prep=function(){const G=(CUS.D.ger||{}).r||{},GR=(CUS.D.gerais||{}).r||{};const dgDe=(ga,dg)=>GR[ga]||dg||'(sem gerencial)';const F=[];
   [['c','cp'],['p','prov'],['o','ofi']].forEach(([t,k])=>CUS.linhas(k).forEach(r=>{const g=G[r[1]]||['',''];F.push([t,r[0],r[1],CUS.ct(r[1]),g[0]||'(sem gerência)',g[1]||r[1],dgDe(r[3],r[2]),r[3]||'(sem gerencial)',r[4],r[5]])}));
-  const DESDE='2026';CUS.F=F.filter(r=>r[1].slice(0,4)>=DESDE);CUS.M=((CUS.D.metas||{}).r||[]).map(m=>[m[0],m[1],dgDe(m[3],m[2]),m[3],m[4],m[5]]).filter(m=>m[0].slice(0,4)>=DESDE);
+  const DESDE='2026';CUS.FA=F;CUS.F=F.filter(r=>r[1].slice(0,4)>=DESDE);CUS.M=((CUS.D.metas||{}).r||[]).map(m=>[m[0],m[1],dgDe(m[3],m[2]),m[3],m[4],m[5]]).filter(m=>m[0].slice(0,4)>=DESDE);
   const anos=[...new Set(CUS.F.map(r=>r[1].slice(0,4)).concat(CUS.M.map(m=>m[0].slice(0,4))))].sort();CUS.anos=anos;
   if(!CUS.f.ano||!anos.includes(CUS.f.ano)){const comReal=[...new Set(CUS.F.map(r=>r[1].slice(0,4)))].sort();CUS.f.ano=comReal.pop()||anos[anos.length-1]||''}};
 /* filtros iguais aos do Power BI: ano, mês, gerência, centro de custo, contrato, gerencial e gerencial analítico */
@@ -6763,80 +6774,124 @@ CUS.fil=function(f){f=f||CUS.f;const G=(CUS.D.ger||{}).r||{};const gnDoCC=f.cc?(
 CUS.tot=function(F,M){let apagar=0,baix=0,prov=0,ofi=0,meta=0;F.forEach(r=>{if(r[0]==='c'){apagar+=r[8];baix+=r[9]}else if(r[0]==='p')prov+=r[8];else ofi+=r[8]});M.forEach(m=>meta+=m[5]);
   const real=apagar+baix-prov+ofi;return {apagar,baix,prov,ofi,meta,real,saldo:meta-real,pct:meta?real/meta:null}};
 CUS.grupo=function(F,M,kf,km){const G=new Map();const pega=k=>{if(!G.has(k))G.set(k,{F:[],M:[]});return G.get(k)};F.forEach(r=>pega(kf(r)).F.push(r));M.forEach(m=>pega(km(m)).M.push(m));return [...G.entries()].map(([k,v])=>[k,CUS.tot(v.F,v.M)])};
-CUS.pct=p=>p==null?'meta zero':(p*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
-CUS.cor=t=>t.pct==null?'':t.pct<=1?'ate':'nao';
 CUS.MN=['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
 CUS.barra=function(){const f=CUS.f,o=(t,v,ops)=>'<label>'+t+'<select data-cusf="'+v+'" class="'+(f[v]?'on':'')+'">'+ops.map(([a,b])=>'<option value="'+esc(a)+'"'+(String(f[v])===String(a)?' selected':'')+'>'+esc(b)+'</option>').join('')+'</select></label>';
   const u=(i)=>[...new Set(CUS.F.map(r=>r[i]))].filter(Boolean).sort();const G=(CUS.D.ger||{}).r||{};
   const ccs=Object.keys(G).sort().map(c=>[c,c+' · '+G[c][1]]),dgs=[...new Set(u(6).concat(CUS.M.map(m=>m[2])))].sort(),dgas=[...new Set(CUS.F.filter(r=>!f.dg||r[6]===f.dg).map(r=>r[7]).concat(CUS.M.filter(m=>!f.dg||m[2]===f.dg).map(m=>m[3])))].sort();
   return '<div class="pfbar">'+o('Ano','ano',CUS.anos.map(a=>[a,a]))+o('Mês','mes',[['','Todos']].concat(CUS.MN.map((m,i)=>[String(i+1).padStart(2,'0'),m])))+o('Gerência','gn',[['','Todas']].concat(u(4).map(g=>[g,g])))+
     o('Centro de custo','cc',[['','Todos']].concat(ccs))+o('Contrato','ct',[['','Todos'],['CT.127','CT.127'],['CT.169','CT.169'],['CT.170','CT.170']])+o('Gerencial','dg',[['','Todos']].concat(dgs.map(g=>[g,g])))+o('Gerencial analítico','dga',[['','Todos']].concat(dgas.map(g=>[g,g])))+'</div>'};
-CUS.topo=(t,s)=>'<div class="ubar"><div class="ubar-l"><span class="ubar-ic">'+ico('moeda')+'</span><div class="ubar-t"><span class="ubar-tag">Custos</span><h2>'+t+'</h2><span>'+s+'</span></div></div></div><div class="note" style="border-left:4px solid #d98a00;background:#fff6e5;color:#6b4a00"><b>Em manutenção:</b> esta tela ainda está sendo conferida. Os números podem mudar.</div>';
+/* ----- Custos · telas (um bloco só; os cálculos ficam acima) ----- */
+CUS.pct=p=>p==null?'meta zero':(p*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+CUS.cor=t=>t.pct==null?'':t.pct>1?'nao':t.pct>=0.9?'par':'ate';
+/* valor curto para destaque; o exato aparece ao passar o mouse e nas tabelas */
+CUS.mi=v=>{const a=Math.abs(v||0),s=v<0?'-':'',f=(n,d)=>n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});return s+'R$ '+(a>=1e6?f(a/1e6,2)+' mi':a>=1e3?f(a/1e3,0)+' mil':f(a,0))};
+CUS.d1=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+CUS.val=v=>'<span title="'+R(v)+'">'+CUS.mi(v)+'</span>';
+CUS.valorReal=r=>r[0]==='c'?r[8]+r[9]:r[0]==='p'?-r[8]:r[8];
+/* meses do ano que já têm provisão lançada: só eles contam como completos */
+CUS.completos=()=>[...new Set(CUS.F.filter(r=>r[0]==='p'&&r[1].slice(0,4)===CUS.f.ano).map(r=>r[1]))].sort();
+CUS.semProv=()=>{const ok=new Set(CUS.completos());return [...new Set(CUS.F.filter(r=>r[0]==='c'&&r[1].slice(0,4)===CUS.f.ano).map(r=>r[1]))].filter(m=>!ok.has(m)).sort()};
+CUS.proj=function(){const pM=CUS.completos();if(!pM.length)return null;const {F,M}=CUS.fil(Object.assign({},CUS.f,{mes:''}));const media=CUS.tot(F.filter(r=>pM.includes(r[1])),[]).real/pM.length,meta=CUS.tot([],M).meta;return {meses:pM.length,media,proj:media*12,meta,pct:meta?media*12/meta:null}};
+CUS.porContrato=(F,M)=>CUS.grupo(F,M,r=>r[3]||'(sem contrato)',m=>m[1]||'(sem contrato)').filter(([,x])=>x.meta||x.real).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+/* gasto analítico que mais subiu no último mês completo contra a média dos meses anteriores (limite: 20% e R$ 50 mil) */
+CUS.alta=function(){const {F}=CUS.fil(Object.assign({},CUS.f,{mes:''}));let ms=CUS.completos();if(CUS.f.mes){const alvo=CUS.f.ano+'-'+CUS.f.mes;if(!ms.includes(alvo))return {motivo:'O mês escolhido ainda não tem provisões, por isso não entra na comparação.'};ms=ms.filter(m=>m<=alvo)}
+  if(ms.length<4)return {motivo:'A comparação precisa de pelo menos 4 meses completos.'};const ult=ms[ms.length-1],ant=new Set(ms.slice(0,-1)),G=new Map();
+  F.forEach(r=>{if(r[1]!==ult&&!ant.has(r[1]))return;const o=G.get(r[7])||{u:0,a:0};if(r[1]===ult)o.u+=CUS.valorReal(r);else o.a+=CUS.valorReal(r);G.set(r[7],o)});
+  let best=null;G.forEach((o,k)=>{const media=o.a/ant.size,dif=o.u-media;if(media>0&&o.u>media*1.2&&dif>=50000&&(!best||dif>best.dif))best={k,dif,media,ult:o.u}});return {mes:ult,best}};
+
+CUS.aviso=txt=>'<div class="cus-aviso">'+txt+'</div>';
+CUS.topo=(t,s)=>'<div class="ubar"><div class="ubar-l"><span class="ubar-ic">'+ico('moeda')+'</span><div class="ubar-t"><h2>'+t+'</h2><span>'+s+'</span></div></div></div>';
+CUS.avisos=function(){const a=['<b>Em manutenção:</b> esta tela ainda está sendo conferida. Os números podem mudar.'];const sp=CUS.F&&CUS.F.length?CUS.semProv():[];
+  if(sp.length)a.push('<b>Sem provisões em '+sp.map(m=>CUS.MN[+m.slice(5)-1]).join(', ')+':</b> o realizado fica acima do real. Envie o BD_Provisões com '+(sp.length>1?'esses meses':'esse mês')+'.');return CUS.aviso(a.join('<br>'))};
 CUS.vazio=function(){if(CUS.carregando)return '<div class="aj"><p class="sg-vz">Carregando os custos...</p></div>';
-  if(CUS.F&&CUS.F.length)return '';return CUS.topo('Monitoramento de custos','Meta × realizado, com as mesmas regras do Power BI')+'<div class="note">'+(CUS.erro?'Não consegui ler os custos do banco: '+esc(CUS.erro)+'<br>':'')+'Ainda não há dados de custos. '+(caUpd()?'Envie as planilhas em <a href="#atualiz" data-dsel="cus"><b>Banco de atualizações → Custos</b></a>.':'O administrador e a responsável pelo financeiro enviam as planilhas.')+'</div>'};
-CUS.cards=function(t){const k=(nm,v,c,s)=>'<div class="cus-k '+(c||'')+'"><span>'+nm+'</span><b>'+v+'</b>'+(s?'<small>'+s+'</small>':'')+'</div>';
-  return '<div class="cus-ks">'+k('Total a pagar',R(t.apagar))+k('Total baixado e oficina',R(t.baix+t.ofi),'','baixado '+R(t.baix)+' · oficina '+R(t.ofi))+k('Total meta',R(t.meta))+k('Realizado (BPPOI)',R(t.real),'','provisões descontadas: '+R(t.prov))+
-    k('% da meta',CUS.pct(t.pct),CUS.cor(t))+k('Saldo',R(t.saldo),t.saldo<0?'nao':'ate')+'</div>'};
+  if(CUS.F&&CUS.F.length)return '';return CUS.css+CUS.topo('Monitoramento de custos','Meta × realizado, com as mesmas regras do Power BI')+'<div class="note">'+(CUS.erro?'Não consegui ler os custos do banco: '+esc(CUS.erro)+'<br>':'')+'Ainda não há dados de custos. '+(caUpd()?'Envie as planilhas em <a href="#atualiz" data-dsel="cus"><b>Banco de atualizações → Custos</b></a>.':'O administrador e a responsável pelo financeiro enviam as planilhas.')+'</div>'};
+CUS.periodo=()=>(CUS.f.mes?CUS.MN[+CUS.f.mes-1]+'/':'')+CUS.f.ano;
+CUS.excel='<div class="cus-bts"><button type="button" class="cus-xls" data-cusimp>Imprimir</button><button type="button" class="cus-xls" data-cusexp>Baixar em Excel</button></div>';
+CUS.imprimir=function(){const h=document.documentElement,t=h.getAttribute('data-tema');h.removeAttribute('data-tema');document.body.classList.add('cus-print');const fim=()=>{document.body.classList.remove('cus-print');if(t)h.setAttribute('data-tema',t)};addEventListener('afterprint',fim,{once:true});window.print()};
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-cusimp]')){e.preventDefault();CUS.imprimir()}});
+CUS.painel=(h,s,corpo)=>'<div class="panel"><div class="phd"><h3>'+h+'</h3><small>'+s+'</small></div>'+corpo+'</div>';
+
+/* destaque único: realizado contra a meta, com os números de apoio em linha */
+CUS.destaque=function(t){const ant=CUS.antes(),p=CUS.proj(),esc_=Math.max(1,(t.pct||0),1.15),larg=Math.max(0,t.pct||0)/esc_*100,marca=1/esc_*100,cor=CUS.cor(t);
+  const item=(nm,v,s)=>'<div><dt>'+nm+'</dt><dd>'+v+(s?'<small>'+s+'</small>':'')+'</dd></div>';
+  return '<div class="panel cus-hero"><div class="cus-h1"><span>Realizado em '+CUS.periodo()+'</span><b>'+CUS.val(t.real)+'</b><span>de uma meta de '+CUS.val(t.meta)+'</span></div>'+
+    (t.meta?'<div class="cus-meta" role="img" aria-label="'+CUS.pct(t.pct)+' da meta gasto"><i class="'+cor+'" style="width:'+larg.toFixed(1)+'%"></i><em style="left:'+marca.toFixed(1)+'%"></em></div><div class="cus-leg"><span class="'+cor+'">'+CUS.pct(t.pct)+' da meta</span><span class="'+(t.saldo<0?'nao':'ate')+'">'+(t.saldo<0?'Estouro de ':'Sobra de ')+CUS.val(Math.abs(t.saldo))+'</span></div>':'')+
+    '<dl class="cus-apoio">'+item('A pagar',CUS.val(t.apagar))+item('Baixado',CUS.val(t.baix))+item('Provisões descontadas',CUS.val(-t.prov))+item('Oficina interna',CUS.val(t.ofi))+(p?item('Projeção do ano',CUS.val(p.proj),p.meses+' meses completos · '+CUS.pct(p.pct)+' da meta'):'')+(ant?item('Mesmo período de '+ant.ano,CUS.val(ant.valor),(ant.dif>=0?'este ano está '+CUS.d1(ant.dif*100)+'% acima':'este ano está '+CUS.d1(-ant.dif*100)+'% abaixo')+' · '+ant.meses+(ant.meses>1?' meses':' mês')):'')+'</dl></div>'};
+
+CUS.atencao=function(F,M){const it=[],porGn=!!(CUS.f.gn||CUS.f.cc);
+  if(porGn)it.push(['nd','Meta por contrato','A meta é por contrato. Com filtro de gerência ou centro de custo, compare só o realizado.','cus-ct']);
+  else{const fora=CUS.porContrato(F,M).filter(([,x])=>x.meta>0&&x.real>x.meta).sort((a,b)=>(b[1].real-b[1].meta)-(a[1].real-a[1].meta));
+    it.push(fora.length?['nao',fora.map(f=>f[0]).join(', ')+' acima da meta',fora.map(([k,x])=>k+': '+CUS.mi(x.real-x.meta)+' a mais ('+CUS.pct(x.pct)+')').join('; ')+'.','cus-ct']:['ate','Nenhum contrato acima da meta','Todos os contratos do filtro estão dentro da meta.','cus-ct'])}
+  const al=CUS.alta();
+  if(al.best)it.push(['par',al.best.k+' subiu',CUS.MN[+al.mes.slice(5)-1]+': '+CUS.mi(al.best.ult)+', contra média de '+CUS.mi(al.best.media)+' nos meses anteriores (+'+Math.round(al.best.dif/al.best.media*100)+'%).','cus-ger']);
+  else it.push(['nd','Sem alta fora do normal',al.motivo||'Nenhum gasto subiu 20% e R$ 50 mil acima da média no último mês completo.','cus-ger']);
+  const L=CUS.grupo(F,[],r=>r[7],m=>m[3]).sort((a,b)=>b[1].real-a[1].real),tot=L.reduce((s,x)=>s+Math.max(0,x[1].real),0);
+  if(tot&&L.length>1){const dois=L.slice(0,2);it.push(['nd',Math.round((dois[0][1].real+dois[1][1].real)/tot*100)+'% em dois gastos',dois.map(([k,x])=>k+' ('+CUS.mi(x.real)+')').join(' e ')+'.','cus-ger'])}
+  return CUS.painel('Pontos de atenção',CUS.periodo(),'<ul class="cus-at">'+it.map(([c,h,s,pg])=>'<li><a href="#'+pg+'"><i class="'+c+'"></i><span><b>'+esc(h)+'</b>'+esc(s)+'</span></a></li>').join('')+'</ul>')};
+
+CUS.grafico=function(){const f=Object.assign({},CUS.f,{mes:''}),{F,M}=CUS.fil(f),inc=new Set(CUS.semProv());const ms=[...Array(12)].map((_,i)=>f.ano+'-'+String(i+1).padStart(2,'0'));
+  const T=ms.map(m=>CUS.tot(F.filter(r=>r[1]===m),M.filter(x=>x[0]===m))),mx=Math.max(1,...T.map(t=>Math.max(t.real,t.meta))),W=760,H=240,bw=W/12,y=v=>H-22-Math.max(0,v)/mx*(H-44);
+  let s='<svg viewBox="0 0 '+W+' '+H+'" class="cus-g" role="group" aria-label="Realizado e meta por mês">';
+  T.forEach((t,i)=>{const mm=ms[i].slice(5),sel=CUS.f.mes===mm,txt=CUS.MN[i]+': realizado '+R(t.real)+' · meta '+R(t.meta)+' · '+CUS.pct(t.pct)+(inc.has(ms[i])?' · mês sem provisões':'');
+    s+='<g class="cus-mb'+(CUS.f.mes&&!sel?' off':'')+'" data-cusmes="'+mm+'" tabindex="0" role="button" aria-pressed="'+sel+'" aria-label="'+esc(txt)+'"><title>'+esc(txt)+'</title><rect x="'+i*bw+'" y="0" width="'+bw+'" height="'+H+'" fill="transparent"/>';
+    if(t.real>0)s+='<rect x="'+(i*bw+bw*.2)+'" y="'+y(t.real)+'" width="'+bw*.6+'" height="'+(H-22-y(t.real))+'" rx="3" fill="'+(t.meta-t.real>=0?'#3C9F18':'#C00000')+'"'+(inc.has(ms[i])?' opacity=".45"':'')+'/>';
+    s+='<text x="'+(i*bw+bw/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="12" fill="currentColor" opacity=".75">'+CUS.MN[i]+'</text></g>'});
+  const pts=T.map((t,i)=>t.meta?(i*bw+bw/2)+','+y(t.meta):null).filter(Boolean);if(pts.length)s+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="6 4" pointer-events="none"/>';
+  return s+'</svg><p class="tnota"><span class="ate">■</span> dentro da meta · <span class="nao">■</span> acima da meta · <b>- - -</b> meta'+(inc.size?' · barra clara: mês sem provisões':'')+' · clique num mês para filtrar a tela</p>'};
+
+CUS.barras=linhas=>'<div class="cus-bars">'+linhas+'</div>';
+CUS.pareto=function(F,M){const L=CUS.grupo(F,M,r=>r[7],m=>m[3]).sort((a,b)=>b[1].real-a[1].real),tot=L.reduce((s,x)=>s+Math.max(0,x[1].real),0)||1,top=L.slice(0,8),mx=Math.max(1,...top.map(x=>x[1].real));let acc=0;
+  return CUS.barras(top.map(([k,t])=>{acc+=Math.max(0,t.real);return '<div class="cus-bar"><span>'+esc(k)+'</span><div class="cus-bt"><i style="width:'+(Math.max(0,t.real)/mx*100).toFixed(1)+'%"></i></div><b>'+CUS.val(t.real)+'</b><small>'+CUS.d1(t.real/tot*100)+'% · acum. '+(acc/tot*100).toFixed(0)+'%</small></div>'}).join(''))};
+CUS.bala=function(F,M){return CUS.barras(CUS.porContrato(F,M).map(([k,x])=>{const p=x.pct||0;return '<div class="cus-bar"><span>'+esc(k)+'</span><div class="cus-bt cus-bl"><i class="'+CUS.cor(x)+'" style="width:'+(Math.min(p,1.5)/1.5*100).toFixed(1)+'%"></i><em style="left:66.7%"></em></div><b>'+CUS.pct(x.pct)+'</b><small>'+CUS.val(x.real)+' de '+CUS.val(x.meta)+'</small></div>'}).join(''))+'<p class="tnota">Barra = realizado; o traço é a meta (100%).</p>'};
+
 CUS.tabela=function(linhas,cab){return '<div class="tw"><table class="utab cus-t"><thead><tr><th>'+cab+'</th><th class="n">Meta</th><th class="n">Realizado</th><th class="n">%</th><th class="n">Saldo</th></tr></thead><tbody>'+
-  linhas.map(([nm,t,niv,id])=>'<tr class="cus-n'+niv+'"'+(id?' data-cusab="'+esc(id)+'" style="cursor:pointer"':'')+'><td>'+(id?'<i class="cus-sx">'+(CUS.abre[id]?'▾':'▸')+'</i> ':'')+esc(nm)+'</td><td class="n">'+R(t.meta)+'</td><td class="n">'+R(t.real)+'</td><td class="n"><span class="pill '+(CUS.cor(t)||'nd')+'">'+CUS.pct(t.pct)+'</span></td><td class="n" style="color:'+(t.saldo<0?'#C00000':'#3C9F18')+'">'+R(t.saldo)+'</td></tr>').join('')+'</tbody></table></div>'};
+  linhas.map(([nm,t,niv,id])=>'<tr class="cus-n'+niv+'"'+(id?' data-cusab="'+esc(id)+'" tabindex="0" aria-expanded="'+!!CUS.abre[id]+'"':'')+'><td>'+(id?'<i class="cus-sx">'+(CUS.abre[id]?'▾':'▸')+'</i> ':'')+esc(nm)+'</td><td class="n">'+R(t.meta)+'</td><td class="n">'+R(t.real)+'</td><td class="n"><span class="pill '+(CUS.cor(t)||'nd')+'">'+CUS.pct(t.pct)+'</span></td><td class="n '+(t.saldo<0?'nao':'ate')+'">'+R(t.saldo)+'</td></tr>').join('')+'</tbody></table></div>'};
 /* tabela em níveis: cada nível abre o seguinte ao clicar */
 CUS.niveis=function(F,M,niv,pre){const [kf,km]=niv[0];const gs=CUS.grupo(F,M,kf,km).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));let L=[];
   gs.forEach(([k,t])=>{const id=(pre||'')+'¦'+k,tem=niv.length>1;L.push([k,t,(pre||'').split('¦').length-1,tem?id:'']);if(tem&&CUS.abre[id])L=L.concat(CUS.niveis(F.filter(r=>kf(r)===k),M.filter(m=>km(m)===k),niv.slice(1),id))});return L};
-CUS.grafico=function(){const f=Object.assign({},CUS.f,{mes:''}),{F,M}=CUS.fil(f);const ms=[...Array(12)].map((_,i)=>f.ano+'-'+String(i+1).padStart(2,'0'));
-  const T=ms.map(m=>CUS.tot(F.filter(r=>r[1]===m),M.filter(x=>x[0]===m))),mx=Math.max(1,...T.map(t=>Math.max(t.real,t.meta)));const W=760,H=230,bw=W/12;
-  const y=v=>H-20-Math.max(0,v)/mx*(H-40);let s='<svg viewBox="0 0 '+W+' '+H+'" class="cus-g" role="img" aria-label="Realizado e meta por mês">';
-  T.forEach((t,i)=>{const x=i*bw+bw*.2,w=bw*.6;if(t.real)s+='<rect x="'+x+'" y="'+y(t.real)+'" width="'+w+'" height="'+(H-20-y(t.real))+'" rx="3" fill="'+(t.meta-t.real>=0?'#3C9F18':'#C00000')+'"><title>'+CUS.MN[i]+': realizado '+R(t.real)+' · meta '+R(t.meta)+' · '+CUS.pct(t.pct)+'</title></rect>';
-    s+='<text x="'+(i*bw+bw/2)+'" y="'+(H-5)+'" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">'+CUS.MN[i]+'</text>'});
-  const pts=T.map((t,i)=>t.meta?(i*bw+bw/2)+','+y(t.meta):null).filter(Boolean);if(pts.length)s+='<polyline points="'+pts.join(' ')+'" fill="none" stroke="#1f2a44" stroke-width="2.5" stroke-dasharray="6 4"/>'+T.map((t,i)=>t.meta?'<circle cx="'+(i*bw+bw/2)+'" cy="'+y(t.meta)+'" r="3.5" fill="#1f2a44"><title>Meta '+CUS.MN[i]+': '+R(t.meta)+'</title></circle>':'').join('');
-  return s+'</svg><p class="tnota"><span style="color:#3C9F18">■</span> realizado dentro da meta · <span style="color:#C00000">■</span> acima da meta · <b>- - -</b> meta</p>'};
-CUS.css='<style>.cus-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}.cus-k{background:var(--card,#fff);border:1px solid var(--line,#e5e0e1);border-radius:12px;padding:14px 16px}.cus-k span{display:block;font-size:12px;opacity:.7;text-transform:uppercase;letter-spacing:.03em}.cus-k b{display:block;font-size:clamp(17px,1.5vw,21px);margin-top:4px;white-space:nowrap}.cus-k small{display:block;font-size:11.5px;opacity:.65;margin-top:3px}.cus-k.ate b{color:#3C9F18}.cus-k.nao b{color:#C00000}.cus-g{width:100%;height:auto;display:block}.cus-t td.n,.cus-t th.n{text-align:right;white-space:nowrap}.cus-n0 td{font-weight:700}.cus-n1 td:first-child{padding-left:26px}.cus-n2 td:first-child{padding-left:48px;font-size:.95em}.cus-sx{font-style:normal;display:inline-block;width:12px}.cus-gn{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}</style>';
+
+CUS.css='<style>'+
+'.cus-aviso{border:1px solid rgba(217,138,0,.55);background:rgba(217,138,0,.11);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:13px;line-height:1.6}'+
+'.cus-bts{display:flex;gap:8px;justify-content:flex-end;margin:4px 0 10px}.cus-xls{padding:7px 14px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;font:inherit}'+
+'.cus-hero{padding:22px 24px}.cus-h1>span{display:block;font-size:13px;opacity:.75}.cus-h1 b{display:block;font-size:clamp(34px,6vw,56px);line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:4px 0}'+
+'.cus-meta,.cus-bl{position:relative}.cus-meta{height:14px;border-radius:7px;background:rgba(127,127,127,.2);margin:16px 0 8px}.cus-meta i{display:block;height:100%;border-radius:7px}.cus-meta em,.cus-bl em{position:absolute;top:-4px;bottom:-4px;width:2px;background:currentColor}'+
+'.cus-meta i.ate,.cus-bt i.ate{background:#3C9F18}.cus-meta i.par,.cus-bt i.par{background:#d98a00}.cus-meta i.nao,.cus-bt i.nao{background:#c0392b}'+
+'.cus-leg{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-weight:700;font-size:14px}span.ate,td.ate{color:#3C9F18}span.par{color:#d98a00}span.nao,td.nao{color:#d0342c}'+
+'.cus-apoio{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 22px;margin:20px 0 0;padding-top:16px;border-top:1px solid rgba(127,127,127,.25)}.cus-apoio dt{font-size:12px;opacity:.7}.cus-apoio dd{margin:2px 0 0;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.cus-apoio small{display:block;font-size:11.5px;font-weight:400;opacity:.7;white-space:normal}'+
+'.cus-at{list-style:none;margin:0;padding:0}.cus-at li+li{border-top:1px solid rgba(127,127,127,.2)}.cus-at a{display:flex;gap:12px;align-items:flex-start;padding:12px 4px;color:inherit;text-decoration:none;font-size:13.5px}.cus-at a:hover{background:rgba(127,127,127,.08)}.cus-at i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5px;background:#8a8a8a}.cus-at i.ate{background:#3C9F18}.cus-at i.par{background:#d98a00}.cus-at i.nao{background:#c0392b}.cus-at b{display:block;margin-bottom:2px}'+
+'.cus-g{width:100%;height:auto;display:block}.cus-mb{cursor:pointer}.cus-mb.off{opacity:.35}.cus-mb:hover rect:first-of-type,.cus-mb:focus-visible rect:first-of-type{fill:rgba(127,127,127,.12)}'+
+'.cus-bars .cus-bar{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,2fr) 100px 170px;gap:10px;align-items:center;margin:9px 0;font-size:13px}.cus-bt{background:rgba(127,127,127,.18);border-radius:6px;height:12px}.cus-bt i{display:block;height:100%;border-radius:6px;background:#8d1d31}.cus-bar b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.cus-bar small{opacity:.75;text-align:right}'+
+'.cus-t td{font-variant-numeric:tabular-nums}.cus-t td.n,.cus-t th.n{text-align:right;white-space:nowrap}.cus-t tr[data-cusab]{cursor:pointer}.cus-t tr[data-cusab]:focus-visible{outline:2px solid currentColor;outline-offset:-2px}.cus-n0 td{font-weight:700}.cus-n1 td:first-child{padding-left:26px}.cus-n2 td:first-child{padding-left:48px;font-size:.95em}.cus-sx{font-style:normal;display:inline-block;width:12px}'+
+'.cus-gn{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}'+
+'@media print{body.cus-print *{visibility:hidden}body.cus-print main,body.cus-print main *{visibility:visible}body.cus-print main{position:absolute;left:0;top:0;width:100%}body.cus-print .cus-bts,body.cus-print .pfbar,body.cus-print .ubar button{display:none!important}body.cus-print main .panel{break-inside:avoid}body.cus-print main *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
+'@media(max-width:700px){.cus-hero{padding:16px}.cus-bars .cus-bar{grid-template-columns:1fr auto;gap:4px 10px}.cus-bar>span,.cus-bar small{grid-column:1/-1;text-align:left}}</style>';
+
+/* título com a conclusão */
+CUS.titulo=function(t){if(CUS.f.gn||CUS.f.cc)return 'Realizado de '+CUS.mi(t.real)+' no filtro escolhido';if(t.pct==null)return 'Sem meta para este filtro';return (t.pct>1?'Acima da meta: ':'Dentro da meta: ')+CUS.pct(t.pct)+' gasto em '+CUS.periodo()};
+CUS.pagina=function(titulo,sub,corpo){return CUS.css+CUS.topo(titulo,sub)+CUS.barra()+CUS.excel+CUS.avisos()+corpo+CUS.rodape()};
 PG.cus=()=>{const v=CUS.vazio();if(v)return v;const {F,M}=CUS.fil(),t=CUS.tot(F,M);
-  const gns=CUS.grupo(F,M,r=>r[4],m=>m[4]||'(meta por contrato)').filter(([g])=>g!=='(meta por contrato)').sort((a,b)=>b[1].real-a[1].real);
-  return CUS.css+CUS.topo('Custos · visão geral','Realizado = a pagar + baixado − provisões + oficina interna · '+(CUS.f.mes?CUS.MN[+CUS.f.mes-1]+'/':'')+CUS.f.ano)+CUS.barra()+CUS.cards(t)+
-    '<div class="panel"><div class="phd"><h3>Realizado × meta por mês</h3><small>'+CUS.f.ano+' · segue os filtros, menos o mês</small></div>'+CUS.grafico()+'</div>'+
-    '<div class="panel"><div class="phd"><h3>Realizado por gerência</h3><small>a maior parte da meta é por contrato, por isso aqui aparece só a meta da tabela METAS_GERENCIA</small></div><div class="cus-gn">'+gns.map(([g,x])=>'<div class="cus-k"><span>'+esc(g)+'</span><b>'+R(x.real)+'</b><small>meta só da gerência (sem a meta por contrato): '+R(x.meta)+'</small></div>').join('')+'</div></div>'+CUS.rodape()};
+  return CUS.pagina(esc(CUS.titulo(t)),'Resumo executivo · realizado = a pagar + baixado − provisões + oficina interna',
+    CUS.destaque(t)+CUS.atencao(F,M)+CUS.painel('Mês a mês',CUS.f.ano+' · segue os filtros, menos o mês',CUS.grafico()))};
 PG['cus-ger']=()=>{const v=CUS.vazio();if(v)return v;const {F,M}=CUS.fil(),t=CUS.tot(F,M);
-  return CUS.css+CUS.topo('Custos por gerencial','Clique num gerencial para abrir o analítico')+CUS.barra()+CUS.cards(t)+'<div class="panel">'+CUS.tabela(CUS.niveis(F,M,[[r=>r[6],m=>m[2]],[r=>r[7],m=>m[3]]],'g').concat([['Total',t,0,'']]),'Gerencial')+'</div>'+CUS.rodape()};
+  return CUS.pagina('Onde gastamos',CUS.periodo()+' · gerência → centro de custo → gerencial → analítico',
+    CUS.drill(F)+
+    CUS.painel('Maiores gastos','os 8 maiores gerenciais analíticos, com % do total e acumulado',CUS.pareto(F,M))+
+    CUS.painel('Todos os gerenciais','meta × realizado',CUS.tabela(CUS.niveis(F,M,[[r=>r[6],m=>m[2]],[r=>r[7],m=>m[3]]],'g').concat([['Total',t,0,'']]),'Gerencial')))};
 PG['cus-ct']=()=>{const v=CUS.vazio();if(v)return v;const {F,M}=CUS.fil(),t=CUS.tot(F,M);
-  return CUS.css+CUS.topo('Custos por contrato','Contrato → gerencial → analítico')+CUS.barra()+CUS.cards(t)+'<div class="panel">'+CUS.tabela(CUS.niveis(F,M,[[r=>r[3]||'(sem contrato)',m=>m[1]||'(sem contrato)'],[r=>r[6],m=>m[2]],[r=>r[7],m=>m[3]]],'c').concat([['Total',t,0,'']]),'Contrato')+'</div>'+CUS.rodape()};
+  return CUS.pagina('Custos por contrato',CUS.periodo()+' · contrato → gerencial → analítico',
+    CUS.painel('Meta por contrato','realizado contra a meta de cada contrato',CUS.bala(F,M))+CUS.causas(F,M)+
+    CUS.painel('Detalhe','clique para abrir',CUS.tabela(CUS.niveis(F,M,[[r=>r[3]||'(sem contrato)',m=>m[1]||'(sem contrato)'],[r=>r[6],m=>m[2]],[r=>r[7],m=>m[3]]],'c').concat([['Total',t,0,'']]),'Contrato')))};
 PG['cus-mes']=()=>{const v=CUS.vazio();if(v)return v;const f=Object.assign({},CUS.f,{mes:''}),{F,M}=CUS.fil(f),t=CUS.tot(F,M);
   const L=[...Array(12)].map((_,i)=>{const m=f.ano+'-'+String(i+1).padStart(2,'0');return [CUS.MN[i]+'/'+f.ano.slice(2),CUS.tot(F.filter(r=>r[1]===m),M.filter(x=>x[0]===m)),0,'']}).filter(l=>l[1].meta||l[1].real);
-  return CUS.css+CUS.topo('Custos mês a mês',f.ano+' · todos os meses (o filtro de mês não vale aqui)')+CUS.barra()+'<div class="panel">'+CUS.tabela(L.concat([['Total do ano',t,0,'']]),'Mês')+'</div>'+CUS.rodape()};
-CUS.rodape=function(){const at=['cp','prov','ofi'].map(k=>{const ids=CUS.porAno(k);const u=ids.map(i=>CUS.D[i].at||0).sort().pop();return CUS.KS[k]+': '+(u?dDia(new Date(u).toISOString()):'não enviado')}).join(' · ');
+  return CUS.pagina('Custos mês a mês',f.ano+' · todos os meses (o filtro de mês não vale aqui)',CUS.painel('Meta × realizado','por mês',CUS.tabela(L.concat([['Total do ano',t,0,'']]),'Mês')))};
+CUS.rodape=function(){const at=['cp','prov','ofi'].map(k=>{const u=CUS.porAno(k).map(i=>CUS.D[i].at||0).sort().pop();return CUS.KS[k]+': '+(u?dDia(new Date(u).toISOString()):'não enviado')}).join(' · ');
   return '<p class="tnota">Atualização · '+at+(CUS.D.metas?' · Metas: '+dDia(new Date(CUS.D.metas.at).toISOString()):'')+(caUpd()?' · <a href="#atualiz" data-dsel="cus">atualizar</a>':'')+'</p>'};
 /* painel de envio (Banco de atualizações → Custos) */
 CUS.envio=function(){const st=k=>{if(k==='cp'||k==='prov'||k==='ofi'){const ids=CUS.porAno(k);if(!ids.length)return 'ainda não enviado';return ids.map(i=>{const ms=[...new Set(CUS.D[i].r.map(r=>r[0]))].sort();return i.slice(-4)+': '+ms.length+' mes'+(ms.length===1?'':'es')+' (até '+ms[ms.length-1].slice(5)+')'}).join(' · ')}
     const d=CUS.D[k];return d?'enviado em '+dDia(new Date(d.at).toISOString())+' · '+esc(d.arq||''):'ainda não enviado'};
   const slot=k=>'<label class="drop" style="cursor:pointer"><span class="mi">'+ico('upload')+'</span><strong>'+CUS.KS[k]+'</strong><span class="muted">'+esc(CUS.ARQ[k])+'<br>'+st(k)+'</span><input type="file" accept=".xlsx,.xls,.xlsm" data-cusup="'+k+'"'+(k==='cp'||k==='prov'||k==='ofi'?' multiple':'')+' hidden></label>';
-  return '<div class="panel"><div class="phd"><h3>Atualizar Custos (monitoramento)</h3><small>as mesmas planilhas do Power BI · alimenta as telas de Custos</small></div><div class="cus-gn">'+['cp','prov','ofi','metas','ger','gerais'].map(slot).join('')+'</div>'+
+  return CUS.css+'<div class="panel"><div class="phd"><h3>Atualizar Custos (monitoramento)</h3><small>as mesmas planilhas do Power BI · alimenta as telas de Custos</small></div><div class="cus-gn">'+['cp','prov','ofi','metas','ger','gerais'].map(slot).join('')+'</div>'+
     '<p class="tnota">Contas a pagar, provisões e oficina: cada arquivo troca só os meses que vierem nele (pode mandar o do ano e os de anos anteriores, juntos ou separados). Metas, gerência e gerenciais: o arquivo novo substitui o anterior.</p></div>'};
-document.addEventListener('change',e=>{const s=e.target;if(s.matches('[data-cusf]')){CUS.f[s.dataset.cusf]=s.value;if(s.dataset.cusf==='dg')CUS.f.dga='';render()}else if(s.matches('[data-cusup]')&&s.files.length){const fl=[...s.files];s.value='';CUS.enviar(s.dataset.cusup,fl)}});
-document.addEventListener('click',e=>{const tr=e.target.closest('[data-cusab]');if(tr){const id=tr.dataset.cusab;CUS.abre[id]=!CUS.abre[id];render()}});
-
-/* ===== CUSTOS · melhorias: avisos (provisões que faltam), projeção, acumulado e maiores gastos ===== */
-CUS.semProv=function(){const pM=new Set(CUS.F.filter(r=>r[0]==='p').map(r=>r[1]));return [...new Set(CUS.F.filter(r=>r[0]==='c').map(r=>r[1]))].filter(m=>!pM.has(m)).sort()};
-CUS.avisos=function(){const a=[];const sp=CUS.semProv();if(sp.length)a.push('Sem provisões em '+sp.map(m=>CUS.MN[+m.slice(5)-1]).join(', ')+': o realizado desses meses fica acima do real. Envie o BD_Provisões com esses meses (no quadro Provisões).');return a};
-CUS.proj=function(){const pM=[...new Set(CUS.F.filter(r=>r[0]==='p').map(r=>r[1]))];if(!pM.length)return null;const F=CUS.F.filter(r=>pM.includes(r[1]));const t=CUS.tot(F,[]);const media=t.real/pM.length;const proj=media*12;const meta=CUS.M.reduce((a,m)=>a+m[5],0);return {meses:pM.length,media,proj,meta,pct:meta?proj/meta:null}};
-CUS.acum=function(){const f=Object.assign({},CUS.f,{mes:''}),{F,M}=CUS.fil(f);const ms=[...Array(12)].map((_,i)=>f.ano+'-'+String(i+1).padStart(2,'0'));let ra=0,ma=0;
-  const pts=ms.map((m,i)=>{const t=CUS.tot(F.filter(r=>r[1]===m),M.filter(x=>x[0]===m));ra+=t.real;ma+=t.meta;return {i,ra,ma,has:!!(t.real||t.meta)}});
-  const W=760,H=230,mx=Math.max(1,ma,ra);const x=i=>20+i*(W-40)/11,y=v=>H-20-(v/mx)*(H-40);
-  const pr=pts.filter(p=>p.has).map(p=>x(p.i)+','+y(p.ra)).join(' '),pm=pts.map(p=>x(p.i)+','+y(p.ma)).join(' ');
-  return '<svg viewBox="0 0 '+W+' '+H+'" class="cus-g" role="img" aria-label="Acumulado no ano"><polyline points="'+pm+'" fill="none" stroke="#1f2a44" stroke-width="2.5" stroke-dasharray="6 4"/><polyline points="'+pr+'" fill="none" stroke="#8d1d31" stroke-width="3"/>'+ms.map((m,i)=>'<text x="'+x(i)+'" y="'+(H-4)+'" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">'+CUS.MN[i]+'</text>').join('')+'</svg><p class="tnota"><span style="color:#8d1d31">━</span> realizado acumulado · <b>- - -</b> meta acumulada</p>'};
-CUS.topo5=function(F,M){const L=CUS.grupo(F,M,r=>r[7],m=>m[3]).sort((a,b)=>b[1].real-a[1].real).slice(0,5);const mx=Math.max(1,...L.map(x=>x[1].real));
-  return '<div class="cus-bars">'+L.map(([k,t])=>'<div class="cus-bar"><span>'+esc(k)+'</span><div class="cus-bt"><i style="width:'+(Math.max(0,t.real)/mx*100).toFixed(1)+'%"></i></div><b>'+R(t.real)+'</b></div>').join('')+'</div>'};
-CUS.css2='<style>.cus-bars .cus-bar{display:grid;grid-template-columns:minmax(160px,1.4fr) 3fr auto;gap:10px;align-items:center;margin:8px 0;font-size:13px}.cus-bt{background:rgba(127,127,127,.18);border-radius:6px;height:12px;overflow:hidden}.cus-bt i{display:block;height:100%;background:#8d1d31}</style>';
-PG.cus=()=>{const v=CUS.vazio();if(v)return v;const {F,M}=CUS.fil(),t=CUS.tot(F,M),p=CUS.proj();
-  const av=CUS.avisos().map(x=>'<div class="note" style="border-left:4px solid #d98a00;background:#fff6e5;color:#6b4a00">'+esc(x)+'</div>').join('');
-  const gns=CUS.grupo(F,M,r=>r[4],m=>m[4]||'(meta por contrato)').filter(([g])=>g!=='(meta por contrato)').sort((a,b)=>b[1].real-a[1].real);
-  const pj=p?'<div class="cus-ks"><div class="cus-k '+(p.pct!=null&&p.pct<=1?'ate':'nao')+'"><span>Projeção do ano</span><b>'+R(p.proj)+'</b><small>ritmo de '+p.meses+' meses completos · '+CUS.pct(p.pct)+' da meta</small></div></div>':'';
-  return CUS.css+CUS.css2+CUS.topo('Custos · visão geral','Realizado = a pagar + baixado − provisões + oficina interna · '+(CUS.f.mes?CUS.MN[+CUS.f.mes-1]+'/':'')+CUS.f.ano)+CUS.barra()+av+CUS.cards(t)+pj+
-    '<div class="panel"><div class="phd"><h3>Realizado × meta por mês</h3><small>'+CUS.f.ano+' · segue os filtros, menos o mês</small></div>'+CUS.grafico()+'</div>'+
-    '<div class="panel"><div class="phd"><h3>Acumulado no ano</h3><small>quanto já foi realizado × meta acumulada</small></div>'+CUS.acum()+'</div>'+
-    '<div class="panel"><div class="phd"><h3>Maiores gastos (gerencial analítico)</h3><small>top 5 do realizado</small></div>'+CUS.topo5(F,M)+'</div>'+
-    '<div class="panel"><div class="phd"><h3>Realizado por gerência</h3><small>a meta principal é por contrato; a parte por gerência é só uma fatia da meta</small></div><div class="cus-gn">'+gns.map(([g,x])=>'<div class="cus-k"><span>'+esc(g)+'</span><b>'+R(x.real)+'</b><small>'+(t.real?(x.real/t.real*100).toFixed(1):'0')+'% do total</small></div>').join('')+'</div></div>'+CUS.rodape()};
-
-/* ===== CUSTOS · Excel e alertas de cor (90%–100% âmbar, acima de 100% vermelho) ===== */
-CUS.cor=t=>t.pct==null?'':t.pct>1?'nao':t.pct>=0.9?'par':'ate';
 CUS.exp=async function(){try{await lib(XLSX_URL);const {F,M}=CUS.fil();const t=CUS.tot(F,M);const wb=XLSX.utils.book_new();
   const linha=(nm,x)=>[nm,Math.round(x.meta*100)/100,Math.round(x.real*100)/100,x.pct==null?'':Math.round(x.pct*1000)/10,Math.round(x.saldo*100)/100];
   const cab=n=>[n,'Meta','Realizado','% da meta','Saldo'];
@@ -6849,52 +6904,46 @@ CUS.exp=async function(){try{await lib(XLSX_URL);const {F,M}=CUS.fil();const t=C
   [['Resumo',resumo],['Mês a mês',mes],['Por gerência',ger],['Por contrato',ct],['Por gerencial',gn],['Gerencial analítico',an]].forEach(([n,a])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),n));
   const buf=XLSX.write(wb,{type:'array',bookType:'xlsx',compression:true});await salvarArquivo('custos_'+CUS.f.ano+'.xlsx',new Blob([buf]))}
   catch(e){console.error(e);toast('Não consegui montar a planilha.')}};
-CUS.barra0=CUS.barra;
-CUS.barra=function(){return CUS.barra0()+'<div style="text-align:right;margin:4px 0 10px"><button type="button" data-cusexp style="padding:6px 14px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;font:inherit">Baixar em Excel</button></div>'};
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-cusexp]');if(b){e.preventDefault();CUS.exp()}});
-/* ===== CUSTOS · ajuste visual (regra indicadores-e-graficos): valor em milhões no cartão, exato ao passar o mouse, título com a conclusão ===== */
-CUS.mi=v=>(v<0?'-':'')+'R$ '+(Math.abs(v||0)/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' mi';
-CUS.cards=function(t){const k=(nm,v,c,s,ex)=>'<div class="cus-k '+(c||'')+'" title="'+(ex?esc(ex):'')+'"><span>'+nm+'</span><b>'+v+'</b>'+(s?'<small>'+s+'</small>':'')+'</div>';
-  return '<div class="cus-ks">'+k('Total a pagar',CUS.mi(t.apagar),'','',R(t.apagar))+k('Total baixado e oficina',CUS.mi(t.baix+t.ofi),'','baixado '+CUS.mi(t.baix)+' · oficina '+CUS.mi(t.ofi),R(t.baix+t.ofi))+k('Total meta',CUS.mi(t.meta),'','',R(t.meta))+k('Realizado (BPPOI)',CUS.mi(t.real),'','provisões descontadas: '+CUS.mi(t.prov),R(t.real))+
-    k('% da meta',CUS.pct(t.pct),CUS.cor(t),'',CUS.pct(t.pct))+k('Saldo',CUS.mi(t.saldo),t.saldo<0?'nao':'ate','',R(t.saldo))+'</div>'};
-PG.cus=(function(orig){return function(){const v=CUS.vazio();if(v)return v;const {F,M}=CUS.fil(),t=CUS.tot(F,M);
-  const html=orig();
-  const acima=t.pct!=null&&t.pct>1;
-  const parcial=!!(CUS.f.gn||CUS.f.cc);const titulo=parcial?'Realizado de '+CUS.mi(t.real)+' no filtro escolhido':t.pct==null?'Sem meta para este filtro: realizado '+CUS.mi(t.real):(acima?'Acima da meta: ':'Dentro da meta: ')+CUS.pct(t.pct)+' gasto, '+(acima?'estouro de ':'sobra de ')+CUS.mi(Math.abs(t.saldo));
-  return html.replace(/<h2>Custos · visão geral<\/h2>/,'<h2>'+esc(titulo)+'</h2>')}})(PG.cus);
-/* ===== CUSTOS · rodada 2 (indicadores-e-graficos): Pareto, cascata, barra de meta por contrato, projeção em milhões ===== */
-CUS.topo5=function(F,M){const L=CUS.grupo(F,M,r=>r[7],m=>m[3]).sort((a,b)=>b[1].real-a[1].real);const tot=L.reduce((s,x)=>s+Math.max(0,x[1].real),0)||1;let acc=0;const top=L.slice(0,8);const mx=Math.max(1,...top.map(x=>x[1].real));
-  return '<div class="cus-bars">'+top.map(([k,t])=>{acc+=Math.max(0,t.real);return '<div class="cus-bar"><span>'+esc(k)+'</span><div class="cus-bt"><i style="width:'+(Math.max(0,t.real)/mx*100).toFixed(1)+'%"></i></div><b>'+CUS.mi(t.real)+'</b><small>'+(t.real/tot*100).toFixed(1)+'% · acum. '+(acc/tot*100).toFixed(0)+'%</small></div>'}).join('')+'</div><p class="tnota">Pareto: os primeiros itens explicam a maior parte do realizado. Total: '+CUS.mi(tot)+'.</p>'};
-CUS.cascata=function(t){const it=[['A pagar',t.apagar],['Baixado',t.baix],['Provisões',-t.prov],['Oficina',t.ofi]];let run=0;const W=760,H=230,mx=Math.max(1,t.apagar+t.baix+t.ofi,Math.abs(t.real));const y=v=>H-30-(v/mx)*(H-50);const bw=120,gap=(W-40-bw*5)/4;
-  const bars=[];const add=(nm,a,b,cor)=>{const x=20+bars.length*(bw+gap);const y1=y(Math.max(a,b)),y0=y(Math.min(a,b));bars.push('<rect x="'+x+'" y="'+y1+'" width="'+bw+'" height="'+Math.max(2,y0-y1)+'" rx="4" fill="'+cor+'"/><text x="'+(x+bw/2)+'" y="'+(y1-6)+'" text-anchor="middle" font-size="12" fill="currentColor">'+CUS.mi(b-a)+'</text><text x="'+(x+bw/2)+'" y="'+(H-8)+'" text-anchor="middle" font-size="12" fill="currentColor" opacity=".8">'+nm+'</text>')};
-  it.forEach(([nm,v])=>{const a=run;run+=v;add(nm,a,run,v<0?'#c0392b':'#8d1d31')});
-  add('Realizado',0,t.real,'#1f2a44');
-  return '<svg viewBox="0 0 '+W+' '+H+'" class="cus-g" role="img" aria-label="Como o realizado foi formado">'+bars.join('')+'</svg><p class="tnota">Realizado = a pagar + baixado − provisões + oficina.</p>'};
-CUS.bala=function(F,M){const L=CUS.grupo(F,M,r=>r[3]||'(sem contrato)',m=>m[1]||'(sem contrato)').filter(([k,x])=>x.meta>0||x.real>0);
-  return '<div class="cus-bars">'+L.map(([k,x])=>{const p=x.pct==null?0:x.pct;const w=Math.min(p,1.5)/1.5*100;const mk=1/1.5*100;return '<div class="cus-bar"><span>'+esc(k)+'</span><div class="cus-bt" style="position:relative"><i style="width:'+w.toFixed(1)+'%;background:'+(p>1?'#c0392b':p>=0.9?'#d98a00':'#3C9F18')+'"></i><em style="position:absolute;left:'+mk.toFixed(1)+'%;top:-3px;bottom:-3px;width:2px;background:currentColor"></em></div><b>'+CUS.pct(x.pct)+'</b><small>'+CUS.mi(x.real)+' de '+CUS.mi(x.meta)+'</small></div>'}).join('')+'</div><p class="tnota">Barra = realizado; o traço é a meta (100%).</p>'};
-PG.cus=(function(o){return function(){const v=CUS.vazio();if(v)return v;const {F,M}=CUS.fil(),t=CUS.tot(F,M);let h=o();
-  h=h.replace('<div class="panel"><div class="phd"><h3>Acumulado no ano</h3>','<div class="panel"><div class="phd"><h3>Como o realizado foi formado</h3><small>a pagar, baixado, provisões e oficina</small></div>'+CUS.cascata(t)+'</div><div class="panel"><div class="phd"><h3>Acumulado no ano</h3>');
-  return h}})(PG.cus);
-PG.cus_ct_bala=null;
-(function(){const o=PG['cus-ct'];PG['cus-ct']=function(){const v=CUS.vazio();if(v)return v;const h=o();const {F,M}=CUS.fil();return h.replace('</table></div>','</table></div></div><div class="panel"><div class="phd"><h3>Meta por contrato</h3><small>realizado contra a meta de cada contrato</small></div>'+CUS.bala(F,M))}})();
-(function(){const o=CUS.proj;CUS.proj=function(){return o()}})();
-/* ===== CUSTOS · polimento (impeccable, modo Operar): sem rótulo acima do título, números alinhados, foco visível ===== */
-CUS.topo=(t,s)=>'<div class="ubar"><div class="ubar-l"><span class="ubar-ic">'+ico('moeda')+'</span><div class="ubar-t"><h2>'+t+'</h2><span>'+s+'</span></div></div></div><div class="note" style="border-left:4px solid #d98a00;background:#fff6e5;color:#6b4a00"><b>Em manutenção:</b> esta tela ainda está sendo conferida. Os números podem mudar.</div>';
-CUS.css3='<style>.cus-k b,.cus-t td{font-variant-numeric:tabular-nums}.cus-k:hover{box-shadow:0 6px 18px rgba(0,0,0,.12)}.cus-t tr[data-cusab]:focus-visible{outline:2px solid currentColor;outline-offset:-2px}</style>';
-CUS.css=CUS.css+CUS.css3;
-/* ===== CUSTOS · acabamento: projeção em milhões e avisos unidos numa faixa só ===== */
-(function(o){PG.cus=function(){let h=o();if(!CUS.F)return h;const p=CUS.proj();
-  if(p){h=h.replace(/(<span>Projeção do ano<\/span><b>)[^<]*(<\/b>)/,(m,a,b)=>a+CUS.mi(p.proj)+b)}
-  h=h.replace(/(?:<div class="note" style="border-left:4px solid #d98a00;[^"]*">(?:(?!<\/?div)[\s\S])*<\/div>\s*){2,}/,m=>'<div class="note" style="border-left:4px solid #d98a00;background:#fff6e5;color:#6b4a00">'+[...m.matchAll(/<div class="note"[^>]*>([\s\S]*?)<\/div>/g)].map(x=>x[1]).join('<br>')+'</div>');
-  return h}})(PG.cus);
-/* ===== CUSTOS · revisão: valores pequenos, barras alinhadas, projeção com filtros, contrato acima da meta ===== */
-CUS.mi=v=>{const a=Math.abs(v||0),s=v<0?'-':'',f=(n,d)=>n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});return s+'R$ '+(a>=1e6?f(a/1e6,2)+' mi':a>=1e3?f(a/1e3,0)+' mil':f(a,0))};
-CUS.proj=function(){const {F,M}=CUS.fil(Object.assign({},CUS.f,{mes:''}));const pM=[...new Set((CUS.F||[]).filter(r=>r[0]==='p'&&r[1].slice(0,4)===CUS.f.ano).map(r=>r[1]))];if(!pM.length)return null;const media=CUS.tot(F.filter(r=>pM.includes(r[1])),[]).real/pM.length;const meta=CUS.tot([],M).meta;return {meses:pM.length,media,proj:media*12,meta,pct:meta?media*12/meta:null}};
-CUS.css=CUS.css+'<style>.cus-bars .cus-bar{grid-template-columns:minmax(0,1.5fr) minmax(0,2fr) 100px 170px}.cus-bar b{text-align:right;white-space:nowrap}.cus-bar small{opacity:.75;text-align:right}@media(max-width:700px){.cus-bars .cus-bar{grid-template-columns:1fr auto;gap:4px 10px}.cus-bar>span{grid-column:1/-1}.cus-bar small{grid-column:1/-1;text-align:left}}</style>';
-(function(o){PG.cus=function(){let h=o();if(!CUS.F||CUS.vazio())return h;const {F,M}=CUS.fil();
-  const fora=CUS.grupo(F,M,r=>r[3]||'(sem contrato)',m=>m[1]||'(sem contrato)').filter(([k,x])=>x.meta>0&&x.real>x.meta);
-  const txt=(CUS.f.gn||CUS.f.cc)?'A meta é por contrato: com filtro de gerência ou centro de custo, compare só o realizado.':fora.length?'Onde está o desvio: '+fora.map(([k,x])=>k+' passou da meta em '+CUS.mi(x.real-x.meta)+' ('+CUS.pct(x.pct)+')').join('; '):'Nenhum contrato passou da meta.';
-  return h.replace('</h2><span>',()=>'</h2><span><b>'+esc(txt)+'</b></span><span>').replace('top 5 do realizado','os 8 maiores, com % do total e acumulado')}})(PG.cus);
+document.addEventListener('change',e=>{const s=e.target;if(s.matches('[data-cusf]')){if(s.value||s.dataset.cusf!=='ano')CUS.f[s.dataset.cusf]=s.value;if(s.dataset.cusf==='dg')CUS.f.dga='';render()}else if(s.matches('[data-cusup]')&&s.files.length){const fl=[...s.files];s.value='';CUS.enviar(s.dataset.cusup,fl)}});
+CUS.acao=el=>{const tr=el.closest('[data-cusab]');if(tr){CUS.abre[tr.dataset.cusab]=!CUS.abre[tr.dataset.cusab];render();return true}const g=el.closest('[data-cusmes]');if(g){CUS.f.mes=CUS.f.mes===g.dataset.cusmes?'':g.dataset.cusmes;render();return true}return false};
+document.addEventListener('click',e=>{if(!e.target.closest)return;if(e.target.closest('[data-cusexp]')){e.preventDefault();CUS.exp()}else CUS.acao(e.target)});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('[data-cusab],[data-cusmes]')){e.preventDefault();CUS.acao(e.target)}});
+
+/* ----- Custos · fase 2: descer até o gasto e causa do desvio ----- */
+CUS.d=[];
+CUS.NIV=[['Gerência',r=>r[4]],['Centro de custo',r=>r[5]],['Gerencial',r=>r[6]],['Gerencial analítico',r=>r[7]]];
+CUS.drill=function(F){let L=F;CUS.d.forEach((v,i)=>{L=L.filter(r=>CUS.NIV[i][1](r)===v)});if(CUS.d.length&&!L.length){CUS.d=[];L=F}
+  const n=CUS.d.length,kf=CUS.NIV[n][1],G=CUS.grupo(L,[],kf,m=>m[4]).sort((a,b)=>b[1].real-a[1].real),tot=G.reduce((s,x)=>s+x[1].real,0)||1,mx=Math.max(1,...G.map(x=>x[1].real)),fim=n===CUS.NIV.length-1;
+  const trilha='<nav class="cus-trilha" aria-label="Caminho">'+['Tudo'].concat(CUS.d).map((v,i)=>i===n?'<b>'+esc(v)+'</b>':'<button type="button" data-cusvolta="'+i+'">'+esc(v)+'</button>').join('<span>›</span>')+'</nav>';
+  return CUS.painel('Onde gastamos · por '+CUS.NIV[n][0].toLowerCase(),CUS.mi(tot)+(fim?'':' · clique numa linha para descer'),trilha+CUS.barras(G.slice(0,25).map(([k,x])=>'<div class="cus-bar'+(fim?'':' cus-ir')+'"'+(fim?'':' data-cusir="'+esc(k)+'" tabindex="0" role="button"')+'><span>'+esc(k)+'</span><div class="cus-bt"><i style="width:'+(Math.max(0,x.real)/mx*100).toFixed(1)+'%"></i></div><b>'+CUS.val(x.real)+'</b><small>'+CUS.d1(x.real/tot*100)+'% deste nível</small></div>').join(''))+(G.length>25?'<p class="tnota">Mostrando os 25 maiores de '+G.length+'.</p>':''))};
+CUS.causas=function(F,M){if(CUS.f.gn||CUS.f.cc)return '';const fora=CUS.porContrato(F,M).filter(([,x])=>x.meta>0&&x.real>x.meta);if(!fora.length)return '';
+  return fora.map(([ct,t])=>{const G=CUS.grupo(F.filter(r=>r[3]===ct),M.filter(m=>m[1]===ct),r=>r[6],m=>m[2]).map(([k,x])=>[k,x.real-x.meta,x]);const sobe=G.filter(g=>g[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5),desce=G.filter(g=>g[1]<0).sort((a,b)=>a[1]-b[1]).slice(0,3),mx=Math.max(1,...sobe.concat(desce).map(g=>Math.abs(g[1])));
+    const linha=([k,d,x])=>'<div class="cus-bar"><span>'+esc(k)+'</span><div class="cus-bt"><i class="'+(d>0?'nao':'ate')+'" style="width:'+(Math.abs(d)/mx*100).toFixed(1)+'%"></i></div><b class="'+(d>0?'nao':'ate')+'">'+(d>0?'+':'−')+CUS.mi(Math.abs(d))+'</b><small>'+CUS.mi(x.real)+' de '+CUS.mi(x.meta)+'</small></div>';
+    return CUS.painel('O que causou o desvio do '+ct,'passou '+CUS.mi(t.real-t.meta)+' da meta · vermelho puxou para cima, verde compensou',CUS.barras(sobe.concat(desce).map(linha).join('')))}).join('')};
+
+/* ----- Custos · fase 3: fornecedores ----- */
+CUS.ler.forn=function(wb){const t=CUS.aba(wb,['CODCCUSTO','ANOMES','FORNECEDOR','VALOR_LIQ','VALOR_BX']);if(!t)return [];const H=t.H,M=new Map();
+  t.A.slice(t.i+1).forEach(r=>{if(!r||CUS.txt(r[H.DESC_GER])==='Total Geral')return;const m=CUS.mes(r[H.ANOMES]);if(!m)return;const cc=CUS.txt(r[H.CODCCUSTO]),f=CUS.txt(r[H.FORNECEDOR])||'(sem fornecedor)',k=m+'|'+cc+'|'+f,o=M.get(k)||[m,cc,f,0];o[3]+=CUS.num(r[H.VALOR_LIQ])-CUS.num(r[H.VALOR_BX]);M.set(k,o)});
+  return [...M.values()].map(r=>{r[3]=Math.round(r[3]*100)/100;return r})};
+CUS.fornLinhas=function(semMes){const G=(CUS.D.ger||{}).r||{},f=CUS.f;return CUS.linhas('forn').filter(r=>r[0].slice(0,4)===f.ano&&(semMes||!f.mes||r[0].slice(5)===f.mes)&&(!f.gn||((G[r[1]]||[])[0])===f.gn)&&(!f.cc||r[1]===f.cc)&&(!f.ct||CUS.ct(r[1])===f.ct))};
+CUS.soma=(L,k,v)=>{const M=new Map();L.forEach(r=>M.set(k(r),(M.get(k(r))||0)+v(r)));return M};
+PG['cus-forn']=()=>{const v=CUS.vazio();if(v)return v;const L=CUS.fornLinhas();
+  if(!L.length)return CUS.pagina('Fornecedores',CUS.periodo(),'<div class="note">Ainda não há fornecedores para este filtro. Eles são guardados quando a planilha de Contas a Pagar e Baixados é enviada.</div>');
+  const S=[...CUS.soma(L,r=>r[2],r=>r[3])].sort((a,b)=>b[1]-a[1]),tot=S.reduce((s,x)=>s+x[1],0)||1,com=S.filter(x=>x[0]!=='(sem fornecedor)'),dez=com.slice(0,10).reduce((s,x)=>s+x[1],0),mx=Math.max(1,...com.slice(0,15).map(x=>x[1]));let acc=0;
+  const rank=CUS.barras(com.slice(0,15).map(([k,x])=>{acc+=x;return '<div class="cus-bar"><span>'+esc(k)+'</span><div class="cus-bt"><i style="width:'+(Math.max(0,x)/mx*100).toFixed(1)+'%"></i></div><b>'+CUS.val(x)+'</b><small>'+CUS.d1(x/tot*100)+'% · acum. '+(acc/tot*100).toFixed(0)+'%</small></div>'}).join(''));
+  /* quem mais subiu: último mês completo contra a média dos anteriores */
+  let ms=CUS.completos();if(CUS.f.mes)ms=ms.filter(m=>m<=CUS.f.ano+'-'+CUS.f.mes);let alta='<p class="tnota">A comparação precisa de pelo menos 4 meses completos.</p>',ult='';
+  if(ms.length>=4){ult=ms[ms.length-1];const ant=new Set(ms.slice(0,-1)),T=CUS.fornLinhas(true),u=CUS.soma(T.filter(r=>r[0]===ult),r=>r[2],r=>r[3]),a=CUS.soma(T.filter(r=>ant.has(r[0])),r=>r[2],r=>r[3]);
+    const up=[...u].filter(([k])=>k!=='(sem fornecedor)').map(([k,x])=>[k,x,(a.get(k)||0)/ant.size]).filter(([,x,m])=>x-m>=50000&&x>m*1.2).sort((p,q)=>(q[1]-q[2])-(p[1]-p[2])).slice(0,8);
+    alta=up.length?'<ul class="cus-at">'+up.map(([k,x,m])=>'<li><span class="cus-li"><i class="par"></i><span><b>'+esc(k)+'</b>'+CUS.mi(x)+', contra média de '+CUS.mi(m)+(m?' (+'+Math.round((x/m-1)*100)+'%)':' (não apareceu nos meses anteriores)')+'</span></span></li>').join('')+'</ul>':'<p class="tnota">Nenhum fornecedor subiu 20% e R$ 50 mil acima da média.</p>'}
+  const sem=(S.find(x=>x[0]==='(sem fornecedor)')||[0,0])[1];
+  return CUS.pagina('10 fornecedores somam '+Math.round(dez/tot*100)+'% do a pagar e baixado',CUS.periodo()+' · '+N(com.length)+' fornecedores · sem descontar provisões e sem oficina interna',
+    CUS.painel('Maiores fornecedores','os 15 maiores, com % do total e acumulado',rank+(sem?'<p class="tnota">'+CUS.mi(sem)+' ('+CUS.d1(sem/tot*100)+'%) estão sem fornecedor na planilha.</p>':''))+
+    CUS.painel('Quem subiu',ult?CUS.MN[+ult.slice(5)-1]+' contra a média dos meses anteriores':'',alta)+'<p class="tnota">Os filtros de gerencial não valem nesta tela.</p>')};
+document.addEventListener('click',e=>{if(!e.target.closest)return;const i=e.target.closest('[data-cusir]'),v=e.target.closest('[data-cusvolta]');if(i){CUS.d.push(i.dataset.cusir);render()}else if(v){CUS.d=CUS.d.slice(0,+v.dataset.cusvolta);render()}});
+document.addEventListener('keydown',e=>{const i=e.target.closest&&e.target.closest('[data-cusir]');if(i&&(e.key==='Enter'||e.key===' ')){e.preventDefault();CUS.d.push(i.dataset.cusir);render()}});
+CUS.css=CUS.css.replace('</style>','.cus-ir{cursor:pointer;border-radius:8px;padding:3px 4px}.cus-ir:hover,.cus-ir:focus-visible{background:rgba(127,127,127,.1)}.cus-trilha{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px;font-size:13px}.cus-trilha button{background:none;border:0;padding:4px 0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}.cus-li{display:flex;gap:12px;padding:11px 4px;font-size:13.5px}.cus-bt i.nao{background:#c0392b}.cus-bt i.ate{background:#3C9F18}b.nao{color:#d0342c}b.ate{color:#3C9F18}</style>');
+
 /* ===== COMO USAR + SUGESTÕES: central de ajuda do sistema ===== */
 Object.assign(ICON,{ajuda:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.6"/><circle cx="12" cy="17" r=".6"/>',tela:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',img:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>',filtro:'<path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/>',ideia:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',play:'<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',livro:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/>'});
 PAGINAS.push({id:'ajuda',nm:'Como usar',sub:'Guia do sistema',ic:'ajuda',g:'Ajuda'},{id:'sugestoes',nm:'Sugestões e dúvidas',sub:'Fale com o administrador',ic:'ideia',g:'Ajuda'});
@@ -8475,7 +8524,7 @@ function render(){document.body.classList.toggle('ti-aba',/^#ti-/.test(location.
   $('tituloTop').textContent=p.g==='Equipe'?'Produtividade da equipe':p.g==='Ajuda'?(p.id==='sugestoes'?'Sugestões e dúvidas':'Como usar'):p.g==='Banco de dados'?'Banco de dados':p.g==='Controle de Locação'?(etapaDe(p)?'Alojamentos e locações':'Controle de Locação'):p.g==='Setor de TI'?'Setor de TI':p.g==='Administrativo'?'Administrativo':p.g==='Fale Conosco'?'Central do Fale Conosco':p.g==='Painel gerencial'?'Painel gerencial':p.g==='Custos'?'Monitoramento de custos':ehPat?'Central de Patrimônio':isA()?'Central de Alimentação':'Central de Hospedagem';document.title=$('tituloTop').textContent+' · CGB';
   document.querySelectorAll('[data-modo]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.modo===MODO&&VISAO!=='ah'));
   $('periodoTxt').textContent=VISAO==='ah'?ahPer():periodoTxt();const n=VISAO==='ah'?ahN():nFiltros();$('filtrosN').hidden=!n;$('filtrosN').textContent=n;
-  $('topAte').textContent=p.g==='Banco de dados'||p.g==='Controle de Locação'?dt(Math.floor(CUT/864e5)):p.g==='Setor de TI'?tiD((tiNotas()[0]||{}).emissao):p.g==='Administrativo'?dt(Math.floor(GER0/864e5)):p.g==='Fale Conosco'?dt(FC_ULT):p.g==='Painel gerencial'?dt(Math.floor(CUT/864e5)):ehPat?MES3[PAT_ULT-1]+'/2026':dt(Math.floor(CUT/864e5));
+  $('topAte').textContent=p.g==='Custos'?CUS.ate():p.g==='Banco de dados'||p.g==='Controle de Locação'?dt(Math.floor(CUT/864e5)):p.g==='Setor de TI'?tiD((tiNotas()[0]||{}).emissao):p.g==='Administrativo'?dt(Math.floor(GER0/864e5)):p.g==='Fale Conosco'?dt(FC_ULT):p.g==='Painel gerencial'?dt(Math.floor(CUT/864e5)):ehPat?MES3[PAT_ULT-1]+'/2026':dt(Math.floor(CUT/864e5));
   ligar();ligarPortal();ligarTI();renderRail();popularFiltros();renderNav(p);
 }
 function setF(k,v){F[k]=F[k]===v?'':v;if(k==='ger'&&F.area&&AREA_GER[F.area]!==F.ger)F.area='';render()}
