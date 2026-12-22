@@ -7446,6 +7446,47 @@ CUS.css=CUS.css.replace('</style>',['.cus-dense .ubar.cus-hero{border:1px solid 
 '.cus-dense .cus-hero h2 em,.cus-dense .cus-hero h2 em.nao{background:#fff;border-color:#fff;color:#15803d;text-transform:none}.cus-dense .cus-hero h2 em.nao{color:#a4183e}',
 '.cus-dense .cus-hero .gfbtn{background:#fff!important;color:#4a0b17!important;border:0!important}.cus-dense .cus-hero .cus-ms{margin-top:14px}'].join('')+'</style>');
 
+/* ----- Custos · "Como ler": legenda com cores em todo quadro ----- */
+CUS.LEG=(()=>{const c=(cor,t)=>'<span><i style="background:var(--c-'+cor+')"></i>'+t+'</span>',x=t=>'<span>'+t+'</span>',
+ ok=c('ok','verde: dentro da meta'),mau=c('mau','vermelho: passou da meta'),traco=x('o traço na barra marca 100% da meta');
+ return [
+ ['Cada contrato por gerencial',[x('<b>Meta</b> é o previsto, <b>Gasto</b> é o realizado, <b>%</b> é quanto da meta foi usado'),ok,mau,traco]],
+ ['O que causou o desvio',[x('cada linha é um gasto do contrato; <b>+R$</b> é quanto passou da meta')]],
+ ['Contrato → gerencial',[x('<b>Saldo</b> = meta menos gasto; com sinal de menos, passou da meta'),x('clique na seta para abrir o detalhe')]],
+ ['Da meta ao realizado',[c('mau','somou: gastou acima da meta'),c('ok','tirou: gastou abaixo da meta')]],
+ ['Gastos contra a meta',[c('mau','acima da meta'),c('med','de 90% a 100%'),c('ok','abaixo de 90%'),traco]],
+ ['Cada gerencial, mês a mês',[x('valor gasto em cada mês'),ok,mau]],
+ ['Meta por gerencial',[x('<b>% da meta</b>: 100% é o limite'),x('<b>↑</b> gastou mais que no mês anterior, <b>↓</b> gastou menos')]],
+ ['Acumulado no ano',[x('linha tracejada: meta somada até o mês'),x('linha cheia: gasto somado até o mês'),x('linha cheia abaixo da tracejada = economia')]],
+ ['2025 × 2026',[x('cada linha é um ano (cores indicadas no gráfico); quanto mais alta, maior o gasto do mês')]],
+ ['Gastos fora do padrão',[x('<b>Acima do normal</b>: quanto o mês ficou além do que aquele gasto costuma ser')]],
+ ['Monitoramento por gerencial',[x('<b>Previsto</b> é a meta; <b>Diferença</b> é quanto sobrou ou passou'),x('clique em <b>+</b> para abrir')]],
+ ['Mapa de calor',[x('cada quadradinho é o gasto de um item no mês'),x('cor fraca = gastou pouco; cor forte = gastou muito')]],
+ ['Concentração 80/20',[x('itens do maior para o menor, até somar 80% de todo o valor')]],
+ ['Centros de custo',[x('<b>% do total</b>: peso no gasto'),x('<b>3 meses × 3 antes</b>: se subiu ou caiu'),x('o desenho pequeno é o gasto mês a mês')]],
+ ['Onde gastamos · por gerência',[x('barra maior = gasto maior; o % é a parte do total')]],
+ ['Gerência × mês',[x('cor mais forte = mês em que a gerência mais gastou')]],
+ ['15 maiores',[x('primeiro %: parte do total; segundo: soma desde o 1º da lista')]],
+ ['Quem subiu no último mês',[x('compara o último mês com a média dos meses anteriores do fornecedor')]],
+ ['Contas por situação',[c('ok','pago'),x('<b>A vencer</b>: ainda no prazo'),x('<b>Vencido</b>: prazo passou sem baixa')]],
+ ['Despesa (competência)',[x('<b>Despesa do mês</b>: quando o gasto aconteceu'),x('<b>Pago no mês</b>: quando o dinheiro saiu')]],
+ ['Em aberto por fornecedor',[x('<b>Títulos</b>: quantas contas sem baixa; <b>Em aberto</b>: quanto somam')]],
+ ['Resolver primeiro',[x('os três gastos que mais passaram da meta, em reais (1º é o maior)')]],
+ ['Mês a mês × meta',[c('ok','mês dentro da meta'),c('mau','mês acima da meta'),x('linha tracejada: meta')]],
+ ['Desvio de cada mês',[c('ok','economia'),c('mau','gasto acima da meta')]],
+ ['Pontos de atenção',[x('avisos tirados dos números; clique para ver o detalhe')]]];})();
+CUS.legHTML=itens=>'<p class="cus-como"><b>Como ler:</b>'+itens.join('')+'</p>';
+const cusPgLeg=PG.cus;PG.cus=()=>{const h=cusPgLeg();if(!CUS.F)return h;const t=document.createElement('template');t.innerHTML=h;
+  t.content.querySelectorAll('.panel').forEach(p=>{const tit=p.querySelector('h3'),nome=tit?tit.textContent.trim():'';if(p.querySelector('.cus-como'))return;
+    let l=(CUS.LEG.find(([k])=>nome.startsWith(k))||[])[1];if(!tit&&/Comparado com/.test(p.textContent))l=['<span><b>Alertas</b>: gastos que fugiram do normal; <b>Comparado com</b> diz contra o que foi medido</span>'];
+    if(!l||(CUS.semMeta()&&/Gastos contra|Da meta/.test(nome)))return;const cab=tit&&(tit.closest('.phd')||tit);if(cab)cab.insertAdjacentHTML('afterend',CUS.legHTML(l));else p.insertAdjacentHTML('afterbegin',CUS.legHTML(l))});
+  const bola=(cor,n)=>'<span><i style="background:'+cor+'"></i>'+n+'</span>';
+  t.content.querySelector('.cus-ms')?.insertAdjacentHTML('afterend','<p class="cus-como cus-comoms">'+bola('#22c55e','mês dentro da meta')+bola('#9f183c','mês que passou')+bola('var(--c-borda)','mês sem fechar ou sem meta')+'</p>');
+  t.content.querySelector('.cus-mcs')?.insertAdjacentHTML('afterend','<p class="cus-como">As barrinhas de cada cartão mostram os meses, de janeiro a dezembro.</p>');
+  return t.innerHTML};
+CUS.css=CUS.css.replace('</style>',['.cus-dense .cus-como{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:0 0 10px;font-size:12px;color:var(--c-sub);line-height:1.4}.cus-como>b{color:var(--c-txt);text-transform:uppercase;font-size:11px}.cus-como span{display:inline-flex;align-items:center;gap:6px}.cus-como span{display:inline-block}.cus-como i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}',
+'.cus-dense .cus-hero .cus-comoms{order:10;flex-basis:100%;margin:0;justify-content:center}.cus-dense .ubar.cus-hero{background:linear-gradient(to top,var(--c-sup) 82px,transparent 82px),linear-gradient(90deg,#4a0b17,#7d162a)!important}@media(max-width:600px){.cus-dense .ubar.cus-hero{background:linear-gradient(to top,var(--c-sup) 100px,transparent 100px),linear-gradient(90deg,#4a0b17,#7d162a)!important}}'].join('')+'</style>');
+
 /* ===== COMO USAR + SUGESTÕES: central de ajuda do sistema ===== */
 Object.assign(ICON,{ajuda:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.6"/><circle cx="12" cy="17" r=".6"/>',tela:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',img:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>',filtro:'<path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/>',ideia:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',play:'<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',livro:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/>'});
 PAGINAS.push({id:'ajuda',nm:'Como usar',sub:'Guia do sistema',ic:'ajuda',g:'Ajuda'},{id:'sugestoes',nm:'Sugestões e dúvidas',sub:'Fale com o administrador',ic:'ideia',g:'Ajuda'});
