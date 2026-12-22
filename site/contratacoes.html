@@ -713,6 +713,7 @@ body.rail-fixo .rail .menu-it[aria-current="page"] { background: var(--accent-so
 .cd-fr { font-size: 12px; opacity: .8; }
 .cd-fn { font-size: 26px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .cd-fp { font-size: 12px; color: var(--muted); } .cd-fp.late { color: var(--crit); font-weight: 700; }
+.cd-fp[data-verparados] { text-decoration: underline; text-underline-offset: 3px; padding: 2px 0; }
 .cd-fase[aria-pressed="true"] .cd-fp, .cd-fase[aria-pressed="true"] .cd-fp.late { color: #fff; }
 .cd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .cd-chip { font: inherit; font-size: 12.5px; background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; color: var(--muted); }
@@ -1004,6 +1005,8 @@ html.emb[data-tema="escuro"] {
   --ok: #6fcf9a; --ok-soft: #16301f; --ok-line: #2c6b47; --warn: #e8b357; --warn-soft: #37290f; --warn-line: #6a5020;
   --info: #7fb2e5; --info-soft: #162a3b; --info-line: #2f5273; --crit: #f08a82; --crit-soft: #3d1a18; --crit-line: #7a3430;
 }
+html.emb[data-tema="escuro"] label { color: var(--fg); }
+html.emb[data-tema="escuro"] .cd-fase:not([aria-pressed="true"]) { background: var(--surface); }
 .fv-dados{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:4px}.fv-dados>div{background:var(--surface-2,#f6f3f3);border-radius:10px;padding:8px 10px}.fv-dados span{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}.fv-dados b{font-size:14px}
 .fv-sec{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}.fv-sec h4{margin:0 0 2px;font-size:15px;display:flex;gap:8px;align-items:center}.fv-sec .count{font-size:12px;background:var(--accent,#711424);color:#fff;border-radius:99px;padding:1px 8px}
 .fv-p{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line)}.fv-pn{display:grid;gap:3px}.fv-pe{display:grid;gap:4px;justify-items:start}.fv-pa{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
@@ -1071,6 +1074,9 @@ body.larga .wrap { max-width: none; }
 .tal-n { font-size: 14px; } .tal-n b { font-size: 18px; }
 .ex-fil.tal-fil label { grid-column: 1 / -1; }
 .tal-fil small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.vf-datas { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.vf-datas > span { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.ex-fil.tal-fil .vf-datas label { grid-column: auto; font-weight: 400; }
 .tal-man { grid-column: 1 / -1; display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; font-size: 13px; }
 .tal-box { container-type: inline-size; }
 .tal-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); align-items: start; }
@@ -1292,7 +1298,7 @@ const baseValida = (ct, b) => BASES.includes(b) && (!BASES_CT[ct] || BASES_CT[ct
 /* ===== Padrão de filtros: botão "Filtros" no topo, etiquetas dos filtros ativos e gaveta lateral (igual em todas as telas) ===== */
 const FILTRO_NS = {
   c: { tela: "candidatos", st: () => state.filtro, vazio: { q: "", chip: "todos", base: "", etapa: "", funcao: "", fase: "", sol: [] }, foco: "cf-q", un: "candidatos" },
-  v: { tela: "vagas", st: () => state.vf, vazio: { st: "", base: "", q: "" }, foco: "vf-q", un: "vagas" },
+  v: { tela: "vagas", st: () => state.vf, vazio: { st: "", base: "", q: "", de: "", ate: "", ct: "", funcao: "", sol: "", setor: "" }, foco: "vf-q", un: "vagas" },
   h: { tela: "historico", st: () => state.hf, vazio: { q: "", sit: "", base: "", funcao: "", mes: "", de: "", ate: "" }, foco: "hf-q", un: "registros" },
   d: { tela: "demandas", st: () => DMV(), vazio: { chip: "todas", resp: "", q: "" }, foco: "dm-q", un: "demandas" },
 };
@@ -1594,7 +1600,7 @@ const state = {
   cand: new Map(), fin: new Map(), vagas: new Map(),
   pronto: { a: false, f: false, v: false }, semDb: false,
   view: "inicio", sel: null, marcados: new Set(), filtro: { q: "", chip: "todos", base: "", etapa: "" },
-  hf: { q: "", sit: "", base: "", funcao: "", mes: "", de: "", ate: "" }, vf: { st: "aberta", base: "", q: "" },
+  hf: { q: "", sit: "", base: "", funcao: "", mes: "", de: "", ate: "" }, vf: { st: "aberta", base: "", q: "", de: "", ate: "", ct: "", funcao: "", sol: "", setor: "" },
   role: "sol", pessoa: "",
   novo: null, cancelando: false, editando: false, nomes: {},
 };
@@ -4681,7 +4687,10 @@ function render() {
   // A ficha é redesenhada a cada atualização: guarda a rolagem dela e devolve ao mesmo ponto (se for o mesmo candidato)
   const gav0 = document.querySelector("body > .cd-ov .cd-gav"), gy = gav0 ? gav0.scrollTop : 0, gid = gav0 ? gav0.dataset.cid : "";
   document.querySelectorAll("body > .cd-ov").forEach(n => n.remove());
+  // Linhas de indicação (texto e arquivo escolhido) voltam como estavam: arquivo não dá para preencher de novo por código
+  const indBox = mesmaTela ? [...el.querySelectorAll("#ind-linhas, [id^='ind-add-']")] : [];
   el.innerHTML = migalha() + ro + f();
+  indBox.forEach(n => document.getElementById(n.id)?.replaceWith(n));
   el.querySelectorAll(".cd-ov").forEach(n => document.body.appendChild(n));
   if (mesmaTela) el.querySelectorAll("details.sem").forEach(d => { const k = detKey(d); if (detAbertos.has(k)) d.open = true; else if (detFechados.has(k)) d.open = false; });
   document.body.classList.toggle("cd-modal", !!document.querySelector("body > .cd-ov"));
@@ -5107,13 +5116,28 @@ function vVagas() {
   let vs = VAGAS();
   if (state.role === "sol" && state.pessoa) vs = vs.filter(visivel);
   const totalV = vs.length;
-  const passaV = (v, o) => (o === "st" || !f.st || v.status === f.st) && (o === "base" || !f.base || v.base === f.base) && (!f.q || norm(`${v.funcao} ${v.solicitante} ${v.setor} ${v.obs}`).includes(norm(f.q)));
+  const campoV = { ct: v => String(v.ct || ""), funcao: v => norm(v.funcao), sol: v => norm(v.solicitante), setor: v => norm(v.setor) };
+  const passaV = (v, o) => (o === "st" || !f.st || v.status === f.st) && (o === "base" || !f.base || v.base === f.base)
+    && Object.entries(campoV).every(([k, ler]) => o === k || !f[k] || ler(v) === f[k])
+    && (!f.de || String(v.data || "").slice(0, 10) >= f.de) && (!f.ate || (!!v.data && v.data.slice(0, 10) <= f.ate))
+    && (!f.q || norm(`${v.funcao} ${v.solicitante} ${v.setor} ${v.obs}`).includes(norm(f.q)));
+  // Lista suspensa de um campo: só o que existe com os outros filtros, com a quantidade
+  const rotV = {};
+  const selV = (k, rot, campo, todos) => {
+    const L = vs.filter(v => passaV(v, k)), n = new Map();
+    vs.forEach(v => { const key = campoV[k](v); if (key && !rotV[k + "|" + key]) rotV[k + "|" + key] = v[campo]; });
+    L.forEach(v => { const key = campoV[k](v); if (key) n.set(key, (n.get(key) || 0) + 1); });
+    if (f[k] && !n.has(f[k])) n.set(f[k], 0);
+    return `<label>${rot}<select id="vf-${k}"><option value="">${todos} (${L.length})</option>${[...n.keys()].sort((a, b) => a.localeCompare(b)).map(key => optF(key, rotV[k + "|" + key] || key, n.get(key), f[k])).join("")}</select></label>`;
+  };
   const bSt = vs.filter(v => passaV(v, "st")), nAb = bSt.filter(v => v.status === "aberta").length, nSu = bSt.filter(v => v.status === "suspensa").length, nFe = bSt.length - nAb - nSu, bBs = vs.filter(v => passaV(v, "base"));
   const cardsV = cartaoF("data-vst", "aberta", "Vagas abertas", nAb, "", f.st === "aberta") + (nSu || f.st === "suspensa" ? cartaoF("data-vst", "suspensa", "Vagas suspensas", nSu, "", f.st === "suspensa") : "") + cartaoF("data-vst", "fechada", "Vagas fechadas", nFe, "", f.st === "fechada") + cartaoF("data-vst", "", "Todas as vagas", bSt.length, "", f.st === "");
   const camposV = `<label>Buscar<input type="search" id="vf-q" list="dl-vsol" autocomplete="off" placeholder="Função, solicitante, setor" value="${esc(f.q)}"><datalist id="dl-vsol">${[...new Map(VAGAS().filter(v => v.solicitante).map(v => [norm(v.solicitante), v.solicitante])).values()].sort((a, b) => a.localeCompare(b)).map(n => `<option value="${esc(n)}">`).join("")}</datalist></label>
     <label>Situação<select id="vf-st"><option value="">Todas (${bSt.length})</option>${optF("aberta", "Abertas", nAb, f.st)}${optF("suspensa", "Suspensas", nSu, f.st)}${optF("fechada", "Fechadas", nFe, f.st)}</select></label>
-    <label>Base<select id="vf-base"><option value="">Todas (${bBs.length})</option>${BASES.map(b => optF(b, baseNome(b), bBs.filter(v => v.base === b).length, f.base)).join("")}</select></label>`;
-  const ativosV = [f.st && ["st", "Situação: " + (f.st === "aberta" ? "abertas" : "fechadas")], f.base && ["base", "Base: " + baseNome(f.base)], f.q && ["q", `Busca: “${f.q}”`]].filter(Boolean);
+    <label>Base<select id="vf-base"><option value="">Todas (${bBs.length})</option>${BASES.map(b => optF(b, baseNome(b), bBs.filter(v => v.base === b).length, f.base)).join("")}</select></label>
+    <div class="vf-datas"><span>Data de abertura</span><label>De<input type="date" id="vf-de" value="${esc(f.de || "")}"></label><label>Até<input type="date" id="vf-ate" value="${esc(f.ate || "")}"></label></div>
+    ${selV("ct", "CT", "ct", "Todos")}${selV("funcao", "Função", "funcao", "Todas")}${selV("sol", "Solicitante", "solicitante", "Todos")}${selV("setor", "Setor", "setor", "Todos")}`;
+  const ativosV = [f.st && ["st", "Situação: " + (f.st === "aberta" ? "abertas" : f.st === "suspensa" ? "suspensas" : "fechadas")], f.base && ["base", "Base: " + baseNome(f.base)], f.de && ["de", "Aberta desde " + br(f.de)], f.ate && ["ate", "Aberta até " + br(f.ate)], f.ct && ["ct", "CT " + f.ct], f.funcao && ["funcao", "Função: " + (rotV["funcao|" + f.funcao] || f.funcao)], f.sol && ["sol", "Solicitante: " + (rotV["sol|" + f.sol] || f.sol)], f.setor && ["setor", "Setor: " + (rotV["setor|" + f.setor] || f.setor)], f.q && ["q", `Busca: “${f.q}”`]].filter(Boolean);
   vs = vs.filter(v => passaV(v));
   vs.sort((a, b) => (a.data || "").localeCompare(b.data || ""));
   EXP.v = { B: "vagas", titulo: "Vagas", linhas: vs, total: totalV, filtros: ativosV.map(a => a[1]) };
@@ -5145,15 +5169,37 @@ function vVagas() {
 }
 /* ===== Indicações de candidatos para a vaga (o solicitante indica; o RH cadastra) =====
    Ficam dentro da própria vaga (campo "indicados"), que o solicitante já pode gravar: nada muda nas permissões. */
-const indLinha = () => `<div class="form-grid ind-l"><label>Nome<input type="text" data-ind="nome" maxlength="100" placeholder="Nome completo"></label><label>Telefone<input type="tel" data-ind="tel" maxlength="30" placeholder="(98) 9 9999-9999"></label><label class="s2">Observação<input type="text" data-ind="obs" maxlength="200" placeholder="Ex.: já trabalhou como eletricista, tem CNH"></label></div>`;
-function indLer(raiz) { return [...(raiz || document).querySelectorAll(".ind-l")].map(l => { const g = k => (l.querySelector(`[data-ind="${k}"]`)?.value || "").trim(); return { nome: g("nome").replace(/\s+/g, " ").toUpperCase(), tel: g("tel"), obs: g("obs") }; }).filter(x => x.nome); }
+const indLinha = () => `<div class="form-grid ind-l"><label>Nome<input type="text" data-ind="nome" maxlength="100" placeholder="Nome completo"></label><label>Telefone<input type="tel" data-ind="tel" maxlength="30" placeholder="(98) 9 9999-9999"></label><label class="s2">Observação<input type="text" data-ind="obs" maxlength="200" placeholder="Ex.: já trabalhou como eletricista, tem CNH"></label><label class="s3">Currículo <small>opcional · PDF, Word ou foto, até 4 MB</small><input type="file" data-ind="cv" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"></label></div>`;
+function indLer(raiz) { return [...(raiz || document).querySelectorAll(".ind-l")].map(l => { const g = k => (l.querySelector(`[data-ind="${k}"]`)?.value || "").trim(); return { nome: g("nome").replace(/\s+/g, " ").toUpperCase(), tel: g("tel"), obs: g("obs"), arq: l.querySelector('[data-ind="cv"]')?.files?.[0] || null }; }).filter(x => x.nome || x.arq); }
+// O currículo vai para o mesmo cofre de anexos do módulo (banco de dados, só com login); na vaga fica só a referência
+const IND_TIPOS = { pdf: "application/pdf", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
+const indTipo = f => IND_TIPOS[(f.name.split(".").pop() || "").toLowerCase()];
+function indErro(L) {
+  for (const x of L) {
+    if (!x.nome) return "Informe o nome de quem é o currículo anexado.";
+    if (!x.arq) continue;
+    if (!assets) return "Não dá para anexar arquivo agora. Tente de novo em instantes.";
+    if (!indTipo(x.arq)) return `O currículo de ${x.nome} precisa ser PDF, Word ou foto (JPG ou PNG).`;
+    if (!x.arq.size || x.arq.size > 4e6) return `O currículo de ${x.nome} precisa ter até 4 MB.`;
+  }
+  return "";
+}
+async function indSubir(L) {
+  const out = [];
+  for (const { arq, ...x } of L) {
+    const n = indNovo(x);
+    if (arq) { const r = await assets.upload(arq, { type: indTipo(arq) }); n.cv = { id: r.id, nome: arq.name, tipo: r.contentType, tamanho: r.sizeBytes, em: HOJE }; }
+    out.push(n);
+  }
+  return out;
+}
 const indNovo = x => ({ id: novoId("i"), ...x, em: HOJE, por: (window.CT_ACESSO && window.CT_ACESSO.nome) || state.pessoa || "" });
 const indPend = v => (v.indicados || []).filter(x => !x.cand).length;
 function indSecao(v) {
   const L = v.indicados || [], dono = state.role !== "sol" || visivel(v), podeAdd = v.status === "aberta" && podeVaga() && dono;
   if (!L.length && !podeAdd) return "";
   return `<div class="fv-sec"><h4>Indicados para esta vaga <span class="count">${L.length}</span></h4><p class="muted sm">${pode() ? "Pessoas indicadas pelo solicitante. Cadastre para entrar no processo." : "O RH recebe as suas indicações e faz o cadastro."}</p>
-    ${L.map(x => { const c = x.cand && getCand(x.cand); return `<div class="fv-q"><span><b>${esc(x.nome)}</b></span><span class="muted sm">${[x.tel, x.obs, "indicado em " + br(x.em) + (x.por ? " por " + esc(x.por) : "")].filter(Boolean).map((t, i, a) => i === a.length - 1 ? t : esc(t)).join(" · ")}</span>${x.cand ? (c ? `<button class="link" data-abrir="${esc(x.cand)}">Cadastrado</button>` : `<span class="pill p-ok">Cadastrado</span>`) : pode() && v.status === "aberta" ? `<button class="btn sm primary" data-indcad="${esc(v.id)}|${esc(x.id)}">Cadastrar como candidato</button>` : podeAdd ? `<span class="pill p-warn">Aguardando o RH</span> <button class="btn sm" data-indrem="${esc(v.id)}|${esc(x.id)}">Remover</button>` : `<span class="pill p-warn">Aguardando o RH</span>`}</div>`; }).join("")}
+    ${L.map(x => { const c = x.cand && getCand(x.cand); return `<div class="fv-q"><span><b>${esc(x.nome)}</b></span><span class="muted sm">${[x.tel, x.obs, "indicado em " + br(x.em) + (x.por ? " por " + esc(x.por) : "")].filter(Boolean).map((t, i, a) => i === a.length - 1 ? t : esc(t)).join(" · ")}${x.cv && (pode() || dono) ? ` · <button type="button" class="link" data-indcv="${esc(v.id)}|${esc(x.id)}" title="${esc(x.cv.nome)}">Baixar currículo</button>` : ""}</span>${x.cand ? (c ? `<button class="link" data-abrir="${esc(x.cand)}">Cadastrado</button>` : `<span class="pill p-ok">Cadastrado</span>`) : pode() && v.status === "aberta" ? `<button class="btn sm primary" data-indcad="${esc(v.id)}|${esc(x.id)}">Cadastrar como candidato</button>` : podeAdd ? `<span class="pill p-warn">Aguardando o RH</span> <button class="btn sm" data-indrem="${esc(v.id)}|${esc(x.id)}">Remover</button>` : `<span class="pill p-warn">Aguardando o RH</span>`}</div>`; }).join("")}
     ${podeAdd ? `<div id="ind-add-${esc(v.id)}">${indLinha()}</div><div class="actions"><button class="btn sm" data-indadd="${esc(v.id)}">Indicar</button></div>` : ""}</div>`;
 }
 function formVaga(v, dup) {
@@ -5186,6 +5232,7 @@ const arrF = v => Array.isArray(v) ? v : (v ? [v] : []);
 function listaCand(f) {
   let cs = [...state.cand.values()].filter(visivel);
   if (f.chip === "todos") cs = cs.filter(c => c.situacao === "andamento");
+  else if (f.chip === "parado") cs = cs.filter(estaParado);
   else if (f.chip === "atencao") cs = cs.filter(c => c.situacao === "andamento" && urgente(c));
   else if (f.chip === "pronto") cs = cs.filter(c => c.situacao === "andamento" && etapaAtual(c).tipo === "pronto");
   else if (f.chip === "suspenso") cs = cs.filter(c => c.situacao === "suspenso");
@@ -5200,17 +5247,20 @@ function listaCand(f) {
   if (f.q) cs = cs.filter(c => norm(`${c.nome} ${c.funcao} ${baseNome(c.base)} ${c.solicitante}`).includes(norm(f.q)));
   return f.chip === "parados" ? cs.sort((a, b) => (paradoHa(b) ?? 0) - (paradoHa(a) ?? 0)) : cs.sort((a, b) => (a.data || "").localeCompare(b.data || "") || a.nome.localeCompare(b.nome));
 }
+// "Parado": a mesma regra do número nos cartões das fases (mais de PARADO dias úteis na etapa atual)
+const estaParado = c => c.situacao === "andamento" && (paradoHa(c) ?? 0) > PARADO;
 const listaFiltrada = () => listaCand(state.filtro);
 function vCandidatos() {
   const f = state.filtro, todos = [...state.cand.values()].filter(visivel);
   const and = todos.filter(c => c.situacao === "andamento");
-  const n = {}; ["todos", "atencao", "pronto", "parados", "esquecido", "suspenso", "rm"].forEach(k => { n[k] = listaCand({ ...f, chip: k }).length; });
-  const CH = { todos: "Em andamento", atencao: "Pendências", pronto: "Prontos para admissão", parados: `Parados +${BANCO_DIAS} dias`, esquecido: "Esquecidos", suspenso: "Suspensos", rm: "Admitidos no RM" };
+  const n = {}; ["todos", "parado", "atencao", "pronto", "parados", "esquecido", "suspenso", "rm"].forEach(k => { n[k] = listaCand({ ...f, chip: k }).length; });
+  const CH = { todos: "Em andamento", parado: "Parados", atencao: "Pendências", pronto: "Prontos para admissão", parados: `Parados +${BANCO_DIAS} dias`, esquecido: "Esquecidos", suspenso: "Suspensos", rm: "Admitidos no RM" };
   const chipsC = Object.entries(CH).map(([k, l]) => !n[k] && f.chip !== k ? "" : `<button type="button" class="cd-chip" data-chip="${k}" aria-pressed="${f.chip === k}">${l} <b>${n[k]}</b></button>`).join("");
   const baseFase = listaCand({ ...f, fase: "" }), porFase = {};
-  baseFase.forEach(c => { const k = faseCand(c), r = porFase[k] || (porFase[k] = { n: 0, p: 0 }); r.n++; if ((paradoHa(c) ?? 0) > PARADO) r.p++; });
+  baseFase.forEach(c => { const k = faseCand(c), r = porFase[k] || (porFase[k] = { n: 0, p: 0 }); r.n++; if (estaParado(c)) r.p++; });
+  const verPar = f.chip === "todos" || f.chip === "parado";
   const blocosF = [...FASES.map((x, i) => [x.k, `${i + 1} · ${x.n}`]), ["pronto", "Prontos para admissão"]].map(([k, rot]) => { const r = porFase[k]; if (!r && f.fase !== k) return ""; const q = r || { n: 0, p: 0 };
-    return `<button type="button" class="cd-fase" data-fase="${k}" aria-pressed="${f.fase === k}"><span class="cd-fr">${rot}</span><span class="cd-fn">${q.n}</span><span class="cd-fp ${q.p ? "late" : ""}">${q.p ? `${q.p} parado${q.p === 1 ? "" : "s"}` : "nenhum parado"}</span></button>`; }).join("");
+    return `<button type="button" class="cd-fase" data-fase="${k}" aria-pressed="${f.fase === k}"><span class="cd-fr">${rot}</span><span class="cd-fn">${q.n}</span><span class="cd-fp ${q.p ? "late" : ""}"${q.p && verPar ? ` data-verparados="1" title="Ver só os parados desta fase"` : ""}>${q.p ? `${q.p} parado${q.p === 1 ? "" : "s"}` : "nenhum parado"}</span></button>`; }).join("");
   const tituloFase = f.fase ? (f.fase === "pronto" ? "Prontos para admissão" : FASES.find(x => x.k === f.fase).n) : "Todas as fases";
   const nBase = {}, nEt = {}, nFun = {}; BASES.forEach(b => { nBase[b] = listaCand({ ...f, base: b }).length; });
   [...ETAPAS.filter(e => !e.opc).map(e => e.k), "nok", "pronto"].forEach(k => { nEt[k] = listaCand({ ...f, etapa: k }).length; });
@@ -5275,7 +5325,7 @@ function linhaCand(c) {
   const [r, cl] = rotuloAtual(c), p = paradoHa(c), atr = p != null && p > PARADO, m = semMov(c);
   return `<tr ${state.sel === c.id ? 'aria-current="true"' : ""}>
     <td class="ck">${pode() ? `<input type="checkbox" data-marca="${c.id}" ${state.marcados.has(c.id) ? "checked" : ""} aria-label="Marcar ${esc(c.nome)}">` : ""}</td>
-    <td data-sel="${c.id}" class="sel"><b>${esc(c.nome)}${esquecido(c) ? ` <span class="pill p-crit esq" title="Mais de ${PARADO} dias úteis na etapa e ${MOV_VERMELHO} ou mais sem nenhuma movimentação na ficha">Esquecido</span>` : ""}</b><span class="ult">${esc(c.funcao)} · ${esc(baseNome(c.base) || "sem base")}${c.situacao === "suspenso" ? " · suspenso" : ""}</span></td>
+    <td data-sel="${c.id}" class="sel"><b>${esc(c.nome)}${esquecido(c) ? ` <span class="pill p-crit esq" title="Mais de ${PARADO} dias úteis na etapa e ${MOV_VERMELHO} ou mais sem nenhuma movimentação na ficha">Esquecido</span>` : ""}${estaParado(c) ? ` <span class="pill p-warn" title="Mais de ${PARADO} dias úteis na etapa atual">Parado</span>` : ""}</b><span class="ult">${esc(c.funcao)} · ${esc(baseNome(c.base) || "sem base")}${c.situacao === "suspenso" ? " · suspenso" : ""}</span></td>
     <td data-sel="${c.id}" class="sel"><span class="pill ${cl}">${esc(r)}</span>${admitidoRM(c) ? ` <span class="pill p-ok">Admitido no RM</span>` : ""}${miniBar(c)}</td>
     <td data-sel="${c.id}" class="sel n pr-d ${atr ? (p > 14 ? "crit" : "warn") : ""}" title="${p == null ? "sem data" : `${p} dia(s) útil(eis) na etapa atual${entradaEtapa(c) ? ` · entrou em ${br(entradaEtapa(c))} · ${paradoCorrido(c)} dia(s) corrido(s)` : ""}`}">${p == null ? "—" : p + " d"}</td>
     <td data-sel="${c.id}" class="sel n pr-d ${m == null ? "" : m >= MOV_VERMELHO ? "crit" : m >= MOV_AMARELO ? "warn" : ""}" title="${esc(movTxt(c))}">${m == null ? "—" : m === 0 ? "hoje" : m + " d"}</td>
@@ -5894,6 +5944,7 @@ function vNovo() {
   return `
   <div class="vhead"><div><h2>Cadastrar candidato</h2><p>Anexe o currículo e o leitor preenche os campos sozinho. Você confere, corrige o que precisar e cadastra. O arquivo fica guardado no candidato.</p></div></div>
   <form class="panel" id="form-novo">
+    ${n.indCv && !cv ? `<p class="note info">O currículo da indicação (<b>${esc(n.indCv.nome)}</b>) será guardado no candidato. Se anexar outro abaixo, vale o novo.</p>` : ""}
     ${!cv ? `<label class="drop" data-drop="novo" for="nv-cv"><span class="drop-ic">${ico("clip")}</span><span><b>Anexar currículo</b><small>Arraste o arquivo aqui ou clique para escolher. PDF ou Word (.docx): o leitor preenche CPF, contato, cidade, base, CNH, cursos e escolaridade.</small></span><input type="file" id="nv-cv" accept=".pdf,.docx,.txt,image/*" hidden></label>`
       : `<div class="cv-st ${cv.status}">${lendo ? '<span class="spin" aria-hidden="true"></span>' : cv.preview ? `<img src="${cv.preview}" alt="">` : `<span class="drop-ic">${ico("doc")}</span>`}
         <div><b>${esc(cv.nome || "Currículo")}</b><span class="msg sm">${esc(cv.msg || "")}</span></div>
@@ -5954,6 +6005,7 @@ async function salvarNovo() {
   const c = { id, nome: UP(n.nome), ct: n.ct, data: n.data, situacao: "andamento", funcao: UP(n.funcao), solicitante: UP(n.solicitante), setor: UP(n.setor), ccusto: UP(n.ccusto), base: n.base, motivo: n.motivo, etapas, obs: (n.obs || "").trim(), vagaId: n.vagaId || "", origem: "site",
     cpf: (n.cpf || "").trim(), telefone: (n.telefone || "").trim(), email: (n.email || "").trim(), cidade: (n.cidade || "").trim(), escolaridade: (n.escolaridade || "").trim(), cnhCat: (n.cnhCat || "").trim(), certificados: (n.certificados || "").trim(), experiencia: (n.experiencia || "").trim(), resumo: (n.resumo || "").trim(), alertasCV: [...new Set([...conferencias(n), ...conferenciasRM(n), ...(n.alertasCV || [])])] };
   if (meta) c.curriculo = meta;
+  else if (n.indCv) c.curriculo = n.indCv;   // currículo que veio junto com a indicação
   if (anexos.length) c.anexos = anexos;
   const lidos = (n.auto || []).length, pIA = (n.ia || []).length;
   salvarCand(c, "Candidato cadastrado" + (n.vagaId ? " e vinculado à vaga" : "") + (meta ? " com currículo" : "") + (anexos.length ? ` e ${anexos.length} documento(s)` : "") + (lidos || pIA ? ` (${[lidos ? `${lidos} campos lidos do currículo` : "", pIA ? `${pIA} completados pela IA` : ""].filter(Boolean).join(", ")}; conferidos)` : ""));
@@ -6428,6 +6480,7 @@ document.addEventListener("click", e => {
   if (d.abrir) { const c = getCand(d.abrir); if (!c) return; if (c.situacao === "banco") return ir("banco", c.id); if (state.cand.has(c.id)) { if (c.situacao === "suspenso") state.filtro.chip = "suspenso"; return ir("candidatos", c.id); } return ir("historico", c.id); }
   if (d.sel) { state.sel = d.sel; state.cancelando = false; state.editando = false; render(); if (innerWidth < 900) document.querySelector(".dupla > section:last-child")?.scrollIntoView({ behavior: "smooth" }); return; }
   if (d.xl) { if (d.xl === "c") xlAbrir(); else exportarVisao(d.xl); return; }
+  if (d.fase && e.target.closest("[data-verparados]")) { state.filtro.chip = "parado"; state.filtro.fase = d.fase; render(); return; }
   if (d.fase) { state.filtro.fase = state.filtro.fase === d.fase ? "" : d.fase; render(); return; }
   if (d.prox) { const [id, k] = d.prox.split("|"), x = getCand(id); if (x) comDesfazer(`${ENOME[k]} concluída: ${x.nome}.`, () => setEtapa(x, k, { s: "ok", d: HOJE }, true)); return; }
   if (d.chip) { state.filtro.chip = d.chip; render(); return; }
@@ -6448,12 +6501,19 @@ document.addEventListener("click", e => {
   if (d.fvvinc) { const c = getCand(d.fvvinc), v = state.vagas.get(state.vagaSel); if (!c || !v) return; salvarCand(aplicarSemCNH({ ...c, vagaId: v.id, vagaAuto: false }, v), `Vinculado à vaga de ${v.funcao} em ${baseNome(v.base)} (CT ${v.ct}, ${v.solicitante || "sem solicitante"}, aberta em ${br(v.data)})`, { atualizadoEm: c.atualizadoEm }); toast(`${c.nome} vinculado a esta vaga.`); render(); return; }
   if (d.fvdesv) { const c = getCand(d.fvdesv), v = state.vagas.get(state.vagaSel); if (!c || !confirm(`Desvincular ${c.nome} desta vaga? A pessoa continua no processo.`)) return; const x = { ...c }; delete x.vagaId; delete x.vagaAuto; salvarCand(x, `Desvinculado da vaga de ${v ? v.funcao + " em " + baseNome(v.base) : "—"}`, { atualizadoEm: c.atualizadoEm }); toast("Desvinculado."); render(); return; }
   if (d.indmais) { const box = document.getElementById("ind-linhas"); if (box && box.querySelectorAll(".ind-l").length < 10) box.insertAdjacentHTML("beforeend", indLinha()); return; }
-  if (d.indadd) { const v = state.vagas.get(d.indadd), box = document.getElementById("ind-add-" + d.indadd); if (!v || !box || !podeVaga()) return; const L = indLer(box); if (!L.length) { toast("Informe o nome de quem você quer indicar."); return; }
-    salvarVaga({ ...v, indicados: [...(v.indicados || []), ...L.map(indNovo)] }); toast("Indicação enviada ao RH."); render(); return; }
+  if (d.indadd) { const vid = d.indadd, v = state.vagas.get(vid), box = document.getElementById("ind-add-" + vid); if (!v || !box || !podeVaga() || state.indEnviando) return; const L = indLer(box); if (!L.length) { toast("Informe o nome de quem você quer indicar."); return; }
+    const er = indErro(L); if (er) { toast(er); return; }
+    state.indEnviando = true; if (L.some(x => x.arq)) toast("Enviando o currículo…");
+    indSubir(L).then(novos => { const at = state.vagas.get(vid) || v; document.getElementById("ind-add-" + vid)?.remove(); salvarVaga({ ...at, indicados: [...(at.indicados || []), ...novos] }); toast("Indicação enviada ao RH."); render(); })
+      .catch(err => toast("Não consegui enviar o currículo. " + ((err && err.message) || "Tente de novo."))).finally(() => { state.indEnviando = false; });
+    return; }
+  if (d.indcv) { const [vid, iid] = d.indcv.split("|"), x = (state.vagas.get(vid)?.indicados || []).find(y => y.id === iid); if (!x || !x.cv || !downloads) return;
+    fetch("/api/ct-arquivos?id=" + encodeURIComponent(x.cv.id)).then(r => { if (!r.ok) throw new Error(); return r.blob(); }).then(b => downloads.save({ filename: x.cv.nome || "curriculo", data: b })).catch(() => toast("Não consegui abrir o currículo agora."));
+    return; }
   if (d.indrem) { const [vid, iid] = d.indrem.split("|"), v = state.vagas.get(vid); if (!v || !podeVaga()) return; const x = (v.indicados || []).find(y => y.id === iid); if (!x || x.cand || !confirm(`Remover a indicação de ${x.nome}?`)) return;
     const L = v.indicados.filter(y => y.id !== iid), nv = { ...v, indicados: L }; if (!L.length) delete nv.indicados; salvarVaga(nv); toast("Indicação removida."); render(); return; }
   if (d.indcad) { const [vid, iid] = d.indcad.split("|"), v = state.vagas.get(vid), x = v && (v.indicados || []).find(y => y.id === iid); if (!x || !pode()) return;
-    state.novo = { nome: x.nome, telefone: x.tel || "", ct: v.ct || "127", funcao: v.funcao, base: v.base, solicitante: v.solicitante, setor: v.setor, ccusto: v.ccusto, motivo: MOTIVOS.includes(v.motivo) ? v.motivo : "SUBSTITUIÇÃO", vagaId: v.id, obs: [x.obs, "Indicado por " + (x.por || v.solicitante)].filter(Boolean).join(" · "), data: HOJE, indRef: vid + "|" + iid };
+    state.novo = { nome: x.nome, telefone: x.tel || "", ct: v.ct || "127", funcao: v.funcao, base: v.base, solicitante: v.solicitante, setor: v.setor, ccusto: v.ccusto, motivo: MOTIVOS.includes(v.motivo) ? v.motivo : "SUBSTITUIÇÃO", vagaId: v.id, obs: [x.obs, "Indicado por " + (x.por || v.solicitante)].filter(Boolean).join(" · "), data: HOJE, indRef: vid + "|" + iid, indCv: x.cv || null };
     return ir("novo"); }
   if (d.indicar) { const v = state.vagas.get(d.indicar); state.novo = { nome: "", ct: v.ct || "127", funcao: v.funcao, base: v.base, solicitante: v.solicitante, setor: v.setor, ccusto: v.ccusto, motivo: MOTIVOS.includes(v.motivo) ? v.motivo : "SUBSTITUIÇÃO", vagaId: v.id, obs: "", data: HOJE }; return ir("novo"); }
   if (d.dupvaga) { if (!podeVaga() || !state.vagas.get(d.dupvaga)) return; state.dupVaga = d.dupvaga; state.novaVaga = true; state.editVaga = null; state.vagaSel = null; render(); setTimeout(() => { const f = document.getElementById("form-vaga"); if (f) { f.scrollIntoView({ behavior: "smooth", block: "start" }); document.getElementById("fv-data")?.focus(); } }, 60); return; }
@@ -6605,8 +6665,9 @@ document.addEventListener("change", e => {
   if (d.obs) { const c = getCand(state.sel); if (!c) return; const v = t.value.trim(); const cur = c.etapas?.[d.obs]; if ((cur?.t || "") === v) return; setEtapa(c, d.obs, cur ? { t: v } : { s: "pend", t: v }); return; }
   if (t.dataset && t.dataset.cfm && t.type === "checkbox") { const p = t.dataset.cfm.indexOf("|"), c = t.dataset.cfm.slice(0, p), k = t.dataset.cfm.slice(p + 1), a = arrF(state.filtro[c]); const rol = document.querySelector(".ex-pn.on .ex-fil"), y = rol ? rol.scrollTop : 0; state.filtro = { ...state.filtro, [c]: t.checked ? [...a.filter(x => x !== k), k] : a.filter(x => x !== k) }; render(); const r2 = document.querySelector(".ex-pn.on .ex-fil"); if (r2) r2.scrollTop = y; return; }
   if (t.dataset && t.dataset.cfsol !== undefined && t.type === "checkbox") { const k = t.dataset.cfsol, a = state.filtro.sol || []; const rol = document.querySelector(".ex-pn.on .ex-fil"), y = rol ? rol.scrollTop : 0; state.filtro = { ...state.filtro, sol: t.checked ? [...a, k] : a.filter(x => x !== k) }; render(); const r2 = document.querySelector(".ex-pn.on .ex-fil"); if (r2) r2.scrollTop = y; return; }
-  const map = { "vf-st": ["vf", "st"], "cf-funcao": ["filtro", "funcao"], "tf-base": ["tf", "base"], "tf-sit": ["tf", "sit"], "tf-prog": ["tf", "prog"], "tf-area": ["tf", "area"], "tf-ano": ["tf", "ano"], "tf-et": ["tf", "et"], "bf-funcao": ["bf", "funcao"], "bf-base": ["bf", "base"], "bf-fase": ["bf", "fase"], "cf-etapa": ["filtro", "etapa"], "cf-base": ["filtro", "base"], "vf-base": ["vf", "base"], "hf-sit": ["hf", "sit"], "hf-base": ["hf", "base"], "hf-mes": ["hf", "mes"], "hf-de": ["hf", "de"], "hf-ate": ["hf", "ate"] };
-  if (map[t.id]) { state[map[t.id][0]][map[t.id][1]] = t.value; if ((t.id === "hf-de" || t.id === "hf-ate") && state.hf.de && state.hf.ate && state.hf.de > state.hf.ate) { const x = state.hf.de; state.hf.de = state.hf.ate; state.hf.ate = x; } render(); return; }
+  const map = { "vf-st": ["vf", "st"], "cf-funcao": ["filtro", "funcao"], "tf-base": ["tf", "base"], "tf-sit": ["tf", "sit"], "tf-prog": ["tf", "prog"], "tf-area": ["tf", "area"], "tf-ano": ["tf", "ano"], "tf-et": ["tf", "et"], "bf-funcao": ["bf", "funcao"], "bf-base": ["bf", "base"], "bf-fase": ["bf", "fase"], "cf-etapa": ["filtro", "etapa"], "cf-base": ["filtro", "base"], "vf-base": ["vf", "base"], "vf-de": ["vf", "de"], "vf-ate": ["vf", "ate"], "vf-ct": ["vf", "ct"], "vf-funcao": ["vf", "funcao"], "vf-sol": ["vf", "sol"], "vf-setor": ["vf", "setor"], "hf-sit": ["hf", "sit"], "hf-base": ["hf", "base"], "hf-mes": ["hf", "mes"], "hf-de": ["hf", "de"], "hf-ate": ["hf", "ate"] };
+  if ((t.id === "vf-de" || t.id === "vf-ate") && t.value && t.value < "2000") return;   // ano ainda sendo digitado
+  if (map[t.id]) { state[map[t.id][0]][map[t.id][1]] = t.value; if (t.id.startsWith("vf-") && state.vf.de && state.vf.ate && state.vf.de > state.vf.ate) [state.vf.de, state.vf.ate] = [state.vf.ate, state.vf.de]; if ((t.id === "hf-de" || t.id === "hf-ate") && state.hf.de && state.hf.ate && state.hf.de > state.hf.ate) { const x = state.hf.de; state.hf.de = state.hf.ate; state.hf.ate = x; } render(); return; }
   if (t.id === "nv-vaga") { const v = state.vagas.get(t.value); lerNovo(); if (v) Object.assign(state.novo, { vagaId: v.id, funcao: v.funcao, base: v.base, solicitante: v.solicitante, setor: v.setor, ccusto: v.ccusto, ct: v.ct || state.novo.ct }); else state.novo.vagaId = ""; render(); return; }
   if (d.rpup) { const f = t.files?.[0]; t.value = ""; const c = getCand(d.rpup); if (f && c) anexarRP(c, f); return; }
   if (t.id === "nv-anx") { const fs = [...(t.files || [])]; t.value = ""; if (fs.length) addAnexosNovo(fs); return; }
@@ -6636,7 +6697,7 @@ function lerNovo() {
   state.novo = { ...ant, nome: g("nv-nome"), ct: g("nv-ct"), funcao: g("nv-funcao"), base: g("nv-base"), solicitante: g("nv-sol"), setor: g("nv-setor"), ccusto: g("nv-cc"), motivo: g("nv-motivo"), vagaId: g("nv-vaga"), obs: g("nv-obs"), data: g("nv-data") || HOJE,
     cpf: g("nv-cpf"), telefone: g("nv-tel"), email: g("nv-email"), cidade: g("nv-cidade"), escolaridade: g("nv-esc"), cnhCat: g("nv-cnh"), certificados: g("nv-cert"), experiencia: g("nv-exp"), resumo: g("nv-resumo") };
 }
-document.addEventListener("submit", e => {
+document.addEventListener("submit", async e => {
   e.preventDefault();
   const up = s => String(s || "").trim().replace(/\s+/g, " ").toUpperCase();
   if (e.target.id === "form-novo") { salvarNovo(); return; }
@@ -6658,7 +6719,14 @@ document.addEventListener("submit", e => {
     if (!g("fv-funcao").trim() || !g("fv-base")) { toast("Preencha função e base."); return; }
     if (state.role !== "sol" && !solNaLista(g("fv-sol"))) { toast(`"${g("fv-sol")}" não está na lista de solicitantes. Escolha um nome da lista (a lista é editada em Integração RM).`); return; }
     if (!baseValida(g("fv-ct"), g("fv-base"))) { toast(`O CT ${g("fv-ct")} não atua em ${g("fv-base")}. Escolha outra base ou outro CT.`); return; }
-    const inds = indLer(document.getElementById("form-vaga")).map(indNovo);
+    const lidos = indLer(document.getElementById("form-vaga")), er = indErro(lidos);
+    if (er) { toast(er); return; }
+    if (state.indEnviando) return;
+    let inds;
+    state.indEnviando = true; if (lidos.some(x => x.arq)) toast("Enviando o currículo…");
+    try { inds = await indSubir(lidos); }
+    catch (err) { toast("A vaga não foi aberta: não consegui enviar o currículo. " + ((err && err.message) || "Tente de novo.")); return; }
+    finally { state.indEnviando = false; }
     for (let i = 0; i < qtd; i++) {
       const v = { id: novoId("v"), ct: g("fv-ct"), data: g("fv-data") || HOJE, funcao: up(g("fv-funcao")), solicitante: up(g("fv-sol")), setor: up(g("fv-setor")), ccusto: up(g("fv-cc")), base: g("fv-base"), motivo: g("fv-motivo"), status: "aberta", obs: g("fv-obs").trim(), origem: "site" };
       if (i === 0 && inds.length) v.indicados = inds;
