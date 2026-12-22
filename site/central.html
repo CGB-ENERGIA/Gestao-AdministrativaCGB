@@ -7413,7 +7413,7 @@ CUS.css=CUS.css.replace('</style>',['.cus-fxs{display:grid;grid-template-columns
 CUS.VS=[['geral','Resumo'],['metas','Metas'],['contratos','Contratos'],['onde','Onde gastamos'],['pag','Pagamentos']];
 const cusPg5=PG.cus;PG.cus=()=>{const v=CUS.v;if(!CUS.F||v==='pag')return cusPg5();
   const tela=nome=>{CUS.v=nome;const t=document.createElement('template');t.innerHTML=cusPg5();CUS.v=v;return t};
-  const titulo=e=>(e.querySelector('h3')||{}).textContent||'',contrato=e=>/contrato|CT\.\d/i.test(titulo(e)),resumo=e=>/Mês a mês × meta|Desvio de cada mês|Pontos de atenção/i.test(titulo(e));
+  const titulo=e=>(e.querySelector('h3')||{}).textContent||'',contrato=e=>!e.classList.contains('cus-lista')&&/contrato|CT\.\d/i.test(titulo(e)),resumo=e=>/Mês a mês × meta|Desvio de cada mês|Pontos de atenção/i.test(titulo(e));
   const g=tela('geral'),raiz=t=>t.content.querySelector('.cus-dense')||t.content;
   if(!raiz(g).querySelector('.cus-abas'))return cusPg5();
   const marca=t=>raiz(t).querySelectorAll('.cus-abas [data-cusv]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.cusv===v)));
@@ -7426,7 +7426,7 @@ const cusPg5=PG.cus;PG.cus=()=>{const v=CUS.v;if(!CUS.F||v==='pag')return cusPg5
   const o=tela('onde'),todos=paineis(g).concat(paineis(o).filter(contrato)),meus=todos.filter(p=>v==='contratos'?contrato(p):!contrato(p)&&!resumo(p)&&!/Maiores|Mapa de calor/i.test(titulo(p)));
   const r=raiz(g),abas=r.querySelector('.cus-abas'),extra=v==='contratos'?r.querySelector('.cus-mct'):null,detalhe=v==='metas'?r.querySelector('.cus-det'):null;
   const grade=document.createElement('div');grade.className='cus-gd';const vistos=new Set();meus.forEach(p=>{const t=titulo(p);if(!vistos.has(t)){vistos.add(t);grade.appendChild(p)}});
-  while(abas.nextSibling)abas.nextSibling.remove();if(extra)r.appendChild(extra);r.appendChild(grade);if(detalhe)r.appendChild(detalhe);return html(g)};
+  const lista=r.querySelector('.cus-lista');while(abas.nextSibling)abas.nextSibling.remove();if(lista)r.appendChild(lista);if(extra)r.appendChild(extra);r.appendChild(grade);if(detalhe)r.appendChild(detalhe);return html(g)};
 /* controle segmentado do iPhone */
 CUS.css=CUS.css.replace('</style>',['.cus-dense .cus-abas{display:flex;flex-wrap:nowrap!important;width:-moz-fit-content;width:fit-content;max-width:100%;overflow-x:auto;gap:2px;padding:3px;margin:8px auto 12px;border-radius:999px;background:rgba(118,118,128,.18);backdrop-filter:blur(12px);scrollbar-width:none}',
 '.cus-dense .cus-abas button:nth-child(n){flex:0 0 auto;border:0!important;background:transparent;color:var(--c-txt);border-radius:999px;padding:8px 20px;font-size:13.5px;font-weight:700;margin:0;box-shadow:none;transition:background .2s,box-shadow .2s}',
@@ -7486,6 +7486,23 @@ const cusPgLeg=PG.cus;PG.cus=()=>{const h=cusPgLeg();if(!CUS.F)return h;const t=
   return t.innerHTML};
 CUS.css=CUS.css.replace('</style>',['.cus-dense .cus-como{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:0 0 10px;font-size:12px;color:var(--c-sub);line-height:1.4}.cus-como>b{color:var(--c-txt);text-transform:uppercase;font-size:11px}.cus-como span{display:inline-flex;align-items:center;gap:6px}.cus-como span{display:inline-block}.cus-como i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}',
 '.cus-dense .cus-hero .cus-comoms{order:10;flex-basis:100%;margin:0;justify-content:center}.cus-dense .ubar.cus-hero{background:linear-gradient(to top,var(--c-sup) 82px,transparent 82px),linear-gradient(90deg,#4a0b17,#7d162a)!important}@media(max-width:600px){.cus-dense .ubar.cus-hero{background:linear-gradient(to top,var(--c-sup) 100px,transparent 100px),linear-gradient(90deg,#4a0b17,#7d162a)!important}}'].join('')+'</style>');
+
+/* ----- Custos · todo gráfico e linha que ainda não respondia abre os lançamentos ----- */
+const cusPgCli=PG.cus;PG.cus=()=>{const h=cusPgCli();if(!CUS.F)return h;const t=document.createElement('template');t.innerHTML=h;
+  const M3=['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'],mm=s=>{const i=M3.indexOf(String(s).trim().slice(0,3).toUpperCase());return i<0?'':String(i+1).padStart(2,'0')},ano=String(CUS.f.ano||'');
+  const nomes={};t.content.querySelectorAll('[data-cusver]').forEach(e=>{try{const d=JSON.parse(e.dataset.cusver);if(Object.keys(d.q).length===1&&!d.q.mes)nomes[d.t]=d.q}catch(x){}});
+  const liga=(el,tit,q)=>{if(!el||el.closest('[data-cusver]'))return;el.setAttribute('data-cusver',JSON.stringify({t:tit,q}));el.setAttribute('tabindex','0');el.classList.add('cus-clk')};
+  t.content.querySelectorAll('.panel').forEach(p=>{const nome=(p.querySelector('h3')||{}).textContent||'';if(p.classList.contains('cus-lista'))return;
+    p.querySelectorAll('svg circle>title').forEach(x=>{const m=x.textContent.match(/· (\w{3}):/);if(!m||!mm(m[1]))return;const a=(x.textContent.match(/^(\d{4}) ·/)||[])[1]||ano;if(+a<2026)return;liga(x.parentElement,m[1]+'/'+a,{ano:a,mes:mm(m[1])})});
+    const linhas=[...p.querySelectorAll('tbody tr')].filter(r=>!r.closest('details'));
+    if(/^Cada gerencial/.test(nome))linhas.forEach(r=>[...r.querySelectorAll('td[title]')].forEach(td=>{const dg=td.title.split(':')[0],i=td.cellIndex-1;if(i>=0&&i<12)liga(td,dg.replace(/^[\d.]+-/,'')+' · '+M3[i],{dg,mes:String(i+1).padStart(2,'0')})}));
+    if(/^(Cada gerencial|Meta por gerencial)/.test(nome))linhas.forEach(r=>{const td=r.querySelector('td[title]'),c=r.cells[0].textContent.trim(),dg=td?td.title.split(':')[0]:c;liga(/^Cada/.test(nome)?r.cells[0]:r,dg.replace(/^[\d.]+-/,''),{dg})});
+    if(/^Gastos fora/.test(nome))linhas.forEach(r=>{const g=r.cells[0].textContent.trim(),m=mm(r.cells[1]?.textContent),q=nomes[g];if(q)liga(r,g+(m?' · '+M3[+m-1]:''),m?{...q,mes:m}:q)});
+    if(/^(Quem subiu|15 maiores)/.test(nome))p.querySelectorAll('span[title]').forEach(s=>{if(s.closest('details,[data-cusver]'))return;let l=s.closest('tr');if(!l){l=s.parentElement;while(l&&l.parentElement&&l.parentElement.querySelectorAll('span[title]').length===1)l=l.parentElement}if(!l)return;const f=(l.cells?l.cells[0]:l.querySelector('b,span:not([title]),small,p')||l.firstElementChild)?.textContent.trim();if(f)liga(l,f,{forn:f})});
+    if(/^O que causou/.test(nome)){const ct=(nome.match(/CT\.\d+/)||[])[0];p.querySelectorAll('.cus-bar').forEach(b=>{const dg=b.firstElementChild.textContent.trim();if(ct&&!b.closest('details'))liga(b,ct+' · '+dg.replace(/^[\d.]+-/,''),{ct,dg})})}
+    if(/^Da meta/.test(nome))p.querySelectorAll('span[title]').forEach(s=>{if(!s.closest('details'))liga(s,'Todos os lançamentos do filtro',{})})});
+  return t.innerHTML};
+CUS.css=CUS.css.replace('</style>','.cus-dense [data-cusver]{cursor:pointer}.cus-dense circle[data-cusver]{stroke:transparent;stroke-width:14px;pointer-events:all}.cus-dense td[data-cusver]:hover,.cus-dense tr[data-cusver]:hover td{filter:brightness(.93)}</style>');
 
 /* ===== COMO USAR + SUGESTÕES: central de ajuda do sistema ===== */
 Object.assign(ICON,{ajuda:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.6"/><circle cx="12" cy="17" r=".6"/>',tela:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',img:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>',filtro:'<path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/>',ideia:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',play:'<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',livro:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/>'});
