@@ -7410,7 +7410,7 @@ CUS.css=CUS.css.replace('</style>',['.cus-fxs{display:grid;grid-template-columns
 '@media(max-width:900px){.cus-fxs{grid-template-columns:1fr}}'].join('')+'</style>');
 
 /* ----- Custos · cinco botões no estilo iPhone; cada quadro em um lugar só ----- */
-CUS.VS=[['geral','Resumo'],['metas','Metas'],['contratos','Contratos'],['onde','Onde gastamos'],['pag','Pagamentos']];
+CUS.VS=[['geral','Resumo'],['onde','Onde gastamos'],['contratos','Contratos'],['metas','Metas'],['pag','Pagamentos']];
 const cusPg5=PG.cus;PG.cus=()=>{const v=CUS.v;if(!CUS.F||v==='pag')return cusPg5();
   const tela=nome=>{CUS.v=nome;const t=document.createElement('template');t.innerHTML=cusPg5();CUS.v=v;return t};
   const titulo=e=>(e.querySelector('h3')||{}).textContent||'',contrato=e=>!e.classList.contains('cus-lista')&&/contrato|CT\.\d/i.test(titulo(e)),resumo=e=>/Mês a mês × meta|Desvio de cada mês|Pontos de atenção/i.test(titulo(e));
