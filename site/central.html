@@ -7536,6 +7536,31 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&CUS.sel&&document.q
 'body:has(.cus-lista) #main,body:has(.cus-lista) #main>section{position:relative;z-index:3000!important;transform:none!important;filter:none!important;animation:none!important}','body:has(.cus-lista) :is(#rail,header.top,.cus-abas){z-index:1!important}','body:has(.cus-lista) [aria-label="Ajuda e sugestões"]{display:none!important}','body:has(.cus-lista){overflow:hidden}.cus-espera{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(15,5,8,.55);color:#fff;font-size:15px}.cus-espera i{width:42px;height:42px;border-radius:50%;border:5px solid #ffffff44;border-top-color:#fff;animation:cusgira .8s linear infinite}@keyframes cusgira{to{transform:rotate(360deg)}}',
 '@media(max-width:600px){#main .cus-dense .panel.cus-lista{top:0;bottom:0;width:100vw;border-radius:0!important}}@media print{.cus-veu,.cus-x{display:none}#main .cus-dense .panel.cus-lista{position:static!important;transform:none;width:auto}}'].join('');document.head.appendChild(st)})();
 
+/* ----- Financeiro · cores mais fortes (só aparência; não mexe em conteúdo nem em cálculo) ----- */
+(()=>{const P='body:is([data-area^="Hospedagem"],[data-area="Controle de Locação"],[data-area="Equipe"]) #main';
+const cor=['#a3123a','#d9560b','#0b63c4','#128a4a','#7427b8'];
+const css=[P+' .panel{--fc:'+cor[0]+';border:2px solid var(--fc)!important;border-radius:16px!important;box-shadow:0 8px 20px color-mix(in srgb,var(--fc) 22%,transparent)!important}',
+...cor.map((c,i)=>P+' .panel:nth-of-type(5n+'+(i+1)+'){--fc:'+c+'}'),
+P+' .panel>.phd{margin:-12px -12px 12px!important;padding:11px 16px!important;border-radius:13px 13px 0 0;background:color-mix(in srgb,var(--fc) 14%,transparent)!important;border-bottom:3px solid var(--fc)!important}',
+P+' .panel>.phd h3{color:var(--fc)!important;-webkit-text-fill-color:var(--fc);font-weight:900!important;text-transform:uppercase!important;font-size:14px!important}',
+P+' .panel th{background:var(--fc,#a3123a)!important;color:#fff!important;-webkit-text-fill-color:#fff;font-weight:800!important;text-transform:uppercase!important}',
+P+' .panel th *{color:#fff!important;-webkit-text-fill-color:#fff}',
+P+' .hsec h3{display:inline-block;background:#a3123a;color:#fff!important;-webkit-text-fill-color:#fff;padding:6px 16px;border-radius:99px;font-weight:900}',
+P+' .k6>*{--fc:'+cor[0]+';background:color-mix(in srgb,var(--fc) 11%,#fff)!important;border:2px solid var(--fc)!important;border-top-width:8px!important}',
+...cor.concat('#c2185b').map((c,i)=>P+' .k6>*:nth-child('+(i+1)+'){--fc:'+c+'}'),
+'html[data-tema="escuro"] '+P+' .k6>*{background:color-mix(in srgb,var(--fc) 22%,#14080b)!important}',
+'html[data-tema="escuro"] '+P+' .panel>.phd h3{color:#fff!important;-webkit-text-fill-color:#fff}',
+P+' .ass-v{background:#f1e4e8!important;border:0!important;border-radius:99px!important;padding:5px!important;gap:5px!important;box-shadow:inset 0 2px 5px rgba(90,10,30,.16)!important}',
+P+' .ass-v a{border-radius:99px!important;border:0!important;background:transparent!important;color:#5a1020!important;font-weight:800!important;min-height:40px;justify-content:center;transition:transform .15s,box-shadow .15s,background-color .15s}',
+P+' .ass-v a:hover{background:#fff!important;transform:translateY(-1px)}',
+P+' .ass-v a.on{background:linear-gradient(135deg,#d0174a,#7a0d28)!important;color:#fff!important;box-shadow:0 6px 14px rgba(163,18,58,.45)!important}',
+P+' .ass-v a.on *{color:#fff!important;-webkit-text-fill-color:#fff}',
+'html[data-tema="escuro"] '+P+' .ass-v{background:#241015!important}',
+'html[data-tema="escuro"] '+P+' .ass-v a:not(.on){color:#f3dbe1!important}',
+'html[data-tema="escuro"] '+P+' .ass-v a:not(.on):hover{background:#3a1821!important}',
+'@media print{'+P+' .panel{box-shadow:none!important}}'];
+const st=document.createElement('style');st.textContent=css.join('');document.head.appendChild(st)})();
+
 /* ===== COMO USAR + SUGESTÕES: central de ajuda do sistema ===== */
 Object.assign(ICON,{ajuda:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.6"/><circle cx="12" cy="17" r=".6"/>',tela:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',sol:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',img:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>',filtro:'<path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/>',ideia:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',play:'<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',livro:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/>'});
 PAGINAS.push({id:'ajuda',nm:'Como usar',sub:'Guia do sistema',ic:'ajuda',g:'Ajuda'},{id:'sugestoes',nm:'Sugestões e dúvidas',sub:'Fale com o administrador',ic:'ideia',g:'Ajuda'});
