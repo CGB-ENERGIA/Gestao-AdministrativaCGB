@@ -1,6 +1,6 @@
 // POST /api/login  { usuario, senha } → cria a sessão (cookie) e devolve os dados do usuário
 // Após 5 senhas erradas seguidas, o usuário fica bloqueado por 15 minutos.
-import { consulta, rota } from "./_lib/db.js";
+import { consulta, rota, faltaNoBanco } from "./_lib/db.js";
 import { criarSessao, lerJSON, comCookie, ok, erro } from "./_lib/auth.js";
 import { conferirSenha, normalizarUsuario } from "./_lib/senha.js";
 import { registrarAcesso } from "./_lib/auditoria.js";
@@ -20,7 +20,7 @@ export const POST = rota(async request => {
                                 from usuarios where usuario = $1 and excluido_em is null`;
   let u;
   try { [u] = await consulta(doLogin(colunasNovas), [usuario]); }
-  catch (e) { [u] = await consulta(doLogin(""), [usuario]); }   // banco ainda sem as colunas novas (npm run db:schema)
+  catch (e) { if (!faltaNoBanco(e)) throw e; [u] = await consulta(doLogin(""), [usuario]); }   // banco ainda sem as colunas novas (npm run db:schema)
   const certa = await conferirSenha(senha, u && u.senha_hash); // roda mesmo sem usuário, para não revelar quem existe
   // Bloqueado: senha errada recebe a mesma resposta de sempre (não revela que o usuário existe); só quem acertou fica sabendo do bloqueio
   if (u && u.bloqueado && certa) await registrarAcesso(request, u.id, u.usuario, "bloqueado");

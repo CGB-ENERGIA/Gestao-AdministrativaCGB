@@ -2,7 +2,7 @@
 // O navegador guarda só um código aleatório num cookie HttpOnly (o JavaScript da página não lê);
 // o banco guarda o hash desse código. Sair apaga a sessão no banco.
 import { randomBytes, createHash } from "node:crypto";
-import { consulta, ok, erro } from "./db.js";
+import { consulta, ok, erro, faltaNoBanco } from "./db.js";
 import { excecoesEmVigor, negado, concedido, MSG_NEGADO } from "./permissoes.js";
 
 export const COOKIE = "md_sessao";
@@ -55,7 +55,7 @@ const DONDE = `from sessoes s join usuarios u on u.id = s.usuario_id
 async function buscarSessao(hash) {
   if (Date.now() - _novoQuebrouEm > 60_000) {
     try { return (await consulta(`select ${CAMPOS_BASE}${CAMPOS_NOVOS} ${DONDE}`, [hash]))[0]; }
-    catch (e) { _novoQuebrouEm = Date.now(); console.error("sessão sem as colunas novas (rode npm run db:schema):", e && e.message); }
+    catch (e) { if (!faltaNoBanco(e)) throw e; _novoQuebrouEm = Date.now(); console.error("sessão sem as colunas novas (rode npm run db:schema):", e && e.message); }
   }
   return (await consulta(`select ${CAMPOS_BASE} ${DONDE}`, [hash]))[0];
 }

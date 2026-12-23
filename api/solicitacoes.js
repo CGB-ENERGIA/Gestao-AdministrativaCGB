@@ -158,7 +158,7 @@ export const POST = rota(comLogin(async (request, _q, u) => {
 
 export const PATCH = rota(comLogin(async (request, _q, u) => {
   const c = await lerJSON(request); if (!c || !c.id) return erro("Dados inválidos.", 400);
-  const regra = ACOES[c.acao]; if (!regra) return erro("Ação inválida.", 400);
+  const regra = Object.hasOwn(ACOES, c.acao) ? ACOES[c.acao] : null; if (!regra) return erro("Ação inválida.", 400);
   let d = c.dados;
   if (!d || typeof d !== "object" || Array.isArray(d)) return erro("Dados da solicitação inválidos.", 400);
   if (JSON.stringify(d).length > MAX_DADOS) return erro("A solicitação ficou grande demais (fotos). Use menos fotos ou fotos menores.", 400);

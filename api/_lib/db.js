@@ -22,6 +22,10 @@ export function sql() {
 // Consulta com parâmetros ($1, $2…): devolve as linhas
 export const consulta = (texto, params = []) => sql().query(texto, params);
 
+// Erro de "coluna ou tabela que ainda não existe" no banco. Só nesse caso vale cair na consulta antiga;
+// uma falha passageira (rede, banco ocupado) tem de virar erro, nunca pular uma conferência de segurança.
+export const faltaNoBanco = e => !!e && (e.code === "42703" || e.code === "42P01");
+
 // Respostas padronizadas
 export const ok = (dados, status = 200) => Response.json(dados, { status, headers: { "cache-control": "no-store" } });
 export const erro = (mensagem, status = 400) => ok({ erro: mensagem }, status);

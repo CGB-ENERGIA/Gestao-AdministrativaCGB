@@ -22,7 +22,7 @@
 //   Toda mudança grava um registro em auditoria (quem, quando, antes e depois).
 //   Administrador principal (usuarios.principal): quando existe, só ele cria, altera, suspende, desativa ou exclui outros
 //   administradores, e ninguém altera a conta dele. Marque com: npm run usuario:principal -- --usuario seu.login
-import { consulta, rota } from "./_lib/db.js";
+import { consulta, rota, faltaNoBanco } from "./_lib/db.js";
 import { comLogin, lerJSON, ok, erro } from "./_lib/auth.js";
 import { hashSenha, senhaTemporaria, normalizarUsuario, usuarioValido } from "./_lib/senha.js";
 import { auditar } from "./_lib/auditoria.js";
@@ -52,7 +52,7 @@ const SELECT_LISTA = extra => `select id, usuario, nome, matricula, setor, pende
                                      from usuarios where excluido_em is null order by pendente desc, ativo desc, nome`;
 // Ainda não rodou o npm run db:schema? Funciona como antes, sem os recursos novos.
 const SEM_NOVAS = `, false as principal, false as suspenso, null::timestamptz as suspenso_ate, null::text as suspenso_motivo, null::text as perfil_acesso, 0 as excecoes`;
-const comNovas = async (consultaNova, consultaAntiga) => { try { return await consultaNova(); } catch (e) { return consultaAntiga(); } };
+const comNovas = async (consultaNova, consultaAntiga) => { try { return await consultaNova(); } catch (e) { if (!faltaNoBanco(e)) throw e; return consultaAntiga(); } };
 
 const vazioParaNulo = v => (v === undefined || v === null || v === "" ? null : v);
 const erroAcesso = (medidas, contratacoes, horas = null) => {
@@ -80,19 +80,19 @@ async function ficha(id) {
   if (!u) return erro("Usuário não encontrado.", 404);
   let extras = {}, excecoes = {}, perfilPerms = [], historico = [], acessos = [];
   try {
-    [extras] = await consulta(`select principal, perfil_acesso, (suspenso and (suspenso_ate is null or suspenso_ate > now())) as suspenso, suspenso_em, suspenso_ate, suspenso_motivo from usuarios where id = $1`, [id]);
+    [extras] = await consulta(`select principal, perfil_acesso, (suspenso and (suspenso_ate is null or suspenso_ate > now())) as suspenso, suspenso_em, suspenso_ate, suspenso_motivo, ger_papel from usuarios where id = $1`, [id]);
     for (const r of await consulta("select permissao, efeito from usuario_permissoes where usuario_id = $1", [id])) excecoes[r.permissao] = r.efeito;
     if (extras.perfil_acesso) { const [p] = await consulta("select permissoes from perfis_acesso where chave = $1", [extras.perfil_acesso]); perfilPerms = (p && p.permissoes) || []; }
     historico = await consulta(`select id::text as id, em, ator_nome, ator_usuario, acao, alvo_nome, alvo_id, antes, depois, detalhe from auditoria where alvo_id = $1 or ator_id = $2::uuid order by id desc limit 30`, [id, id]);
     acessos = await consulta("select id::text as id, em, evento, ip, agente from acessos_log where usuario_id = $1 order by id desc limit 20", [id]);
   } catch (e) { /* tabelas novas ainda não criadas: a ficha mostra o que existe */ }
-  const modulos = modulosDe(u);
+  const modulos = modulosDe({ ...u, ...extras });
   return ok({ usuario: { ...u, ...extras }, excecoes,
     efetivas: efetivas({ admin: u.admin, usuario: u.usuario, modulos, perfilPerms, excecoes }), historico, acessos });
 }
 
 // Administrador principal (se já houver um marcado): só ele mexe em administradores, e ninguém mexe na conta dele.
-async function principalAtual() { try { const [p] = await consulta("select id from usuarios where principal and excluido_em is null"); return p ? p.id : null; } catch (e) { return null; } }
+async function principalAtual() { try { const [p] = await consulta("select id from usuarios where principal and excluido_em is null"); return p ? p.id : null; } catch (e) { if (!faltaNoBanco(e)) throw e; return null; } }
 function erroPrincipal(eu, principalId, alvo, tornaAdmin) {
   if (!principalId) return null;
   const souEu = eu.id === principalId;
@@ -136,7 +136,7 @@ const X_VELHO = `, false as principal, null::text as perfil_acesso, false as sus
 const outrosAdminsAtivos = async id => {
   const base = "select count(*)::int as n from usuarios where admin and ativo and excluido_em is null and id <> $1";
   try { return (await consulta(base + " and not (suspenso and (suspenso_ate is null or suspenso_ate > now()))", [id]))[0].n; }
-  catch (e) { return outrosAdmins(id); }
+  catch (e) { if (!faltaNoBanco(e)) throw e; return outrosAdmins(id); }
 };
 
 export const PATCH = rota(comLogin(async (request, _q, eu) => {
@@ -265,7 +265,7 @@ export const PATCH = rota(comLogin(async (request, _q, eu) => {
   else {
     await grava("usuario.dados", parte(["usuario", "nome"]));
     await grava("usuario.admin", parte(["admin"]));
-    await grava("usuario.acessos", parte(["medidas", "contratacoes", "horas", "financeiro", "patrimonio", "atendimento", "ti", "custos", "eqp", "upd"]));
+    await grava("usuario.acessos", parte(["medidas", "contratacoes", "horas", "folgas", "financeiro", "patrimonio", "atendimento", "ti", "custos", "eqp", "upd"]));
     if (c.ativo !== undefined && c.ativo !== u.ativo) await auditar(request, quem, c.ativo ? "usuario.ativar" : "usuario.desativar", alvo, { ativo: u.ativo }, { ativo: !!c.ativo });
   }
   await grava("usuario.perfil", parte(["perfil_acesso"]));
