@@ -29,7 +29,7 @@
     if (r.status === 401) { pai({ tipo: "sessao" }); return null; }
     const eu = await r.json(), m = eu.modulos && eu.modulos.contratacoes;
     if (!m) return null;
-    window.CT_ACESSO = { id: eu.id, usuario: eu.usuario, nome: eu.nome, admin: !!eu.admin, nivel: m.nivel, papel: PAPEL[m.nivel], pessoa: m.nivel === "usuario" ? eu.nome : "" };
+    window.CT_ACESSO = { id: eu.id, usuario: eu.usuario, nome: eu.nome, admin: !!eu.admin, nivel: m.nivel, papel: PAPEL[m.nivel], pessoa: m.nivel === "usuario" ? eu.nome : "", equipe: eu.equipe_sol || null };
     return window.CT_ACESSO;
   })());
 

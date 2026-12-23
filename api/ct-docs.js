@@ -15,7 +15,7 @@
 import { consulta, rota } from "./_lib/db.js";
 import { comLogin, lerJSON, ok, erro } from "./_lib/auth.js";
 import { negado, MSG_NEGADO } from "./_lib/permissoes.js";
-import { COLECOES, norm, visivelPara, mesmoConteudo } from "./_lib/ct.js";
+import { COLECOES, norm, visivelPara, mesmoConteudo, equipeDe } from "./_lib/ct.js";
 
 const MAX_PAGINA = 3_000_000;   // a resposta da Vercel aceita até 4,5 MB: a tela busca por páginas
 const MAX_DOCS = 400;
@@ -36,7 +36,7 @@ function regraLeitura(nivel, col) {
   if (nivel !== "usuario") return "todos";
   return { candidatos: "proprios", vagas: "proprios", config: "todos", rm: "meta" }[col] || null;
 }
-const ehDele = (u, r) => r.criado_por === u.id || visivelPara(r.solicitante_norm, u.nome);
+const ehDele = (u, r) => r.criado_por === u.id || visivelPara(r.solicitante_norm, u.nome, u.equipeSol);
 
 // Apaga de vez o que está na lixeira há mais de 30 dias
 const purgarLixeira = () => consulta(`delete from ct_docs where colecao = 'candidatos' and removido and atualizado_em < now() - make_interval(days => $1)`, [DIAS_LIXEIRA]);
@@ -76,6 +76,7 @@ export const GET = rota(comLogin(async (_req, q, u) => {
                                 where colecao in ('candidatos', 'vagas') and not removido and coalesce(trim(dados->>'funcao'), '') <> '' order by 1`);
     return ok({ funcoes: r.map(x => x.f) });
   }
+  u.equipeSol = await equipeDe(consulta, u);
   const col = q.get("col"); if (!COLECOES.includes(col)) return erro("Coleção inválida.", 400);
   if (q.get("id")) {
     const regra = regraLeitura(nivelDe(u), col);
@@ -91,7 +92,7 @@ export const GET = rota(comLogin(async (_req, q, u) => {
 function erroUsuario(u, op, atual) {
   if (op.remover) return "Seu acesso não permite remover registros.";
   const dele = atual && ehDele(u, { criado_por: atual.criado_por, solicitante_norm: atual.solicitante_norm });
-  const novoDele = visivelPara(norm(op.dados && op.dados.solicitante), u.nome);
+  const novoDele = visivelPara(norm(op.dados && op.dados.solicitante), u.nome, u.equipeSol);
   if (op.col === "vagas") {
     if (atual && !dele) return "Você só altera as vagas que abriu.";
     if (!novoDele) return "Você só abre vagas em seu nome.";
@@ -168,6 +169,7 @@ const registrar = (u, col, id, acao) => consulta("insert into ct_log (usuario_id
 export const POST = rota(comLogin(async (request, _q, u) => {
   const c = await lerJSON(request); if (!c) return erro("Dados inválidos.", 400);
   const ops = Array.isArray(c.ops) ? c.ops : [c];
+  u.equipeSol = await equipeDe(consulta, u);
   if (!ops.length || ops.length > MAX_OPS) return erro(`Envie de 1 a ${MAX_OPS} operações por vez.`, 400);
   if (ops.length > 1) for (const op of ops) { const e = await gravarOp(u, op, true); if (e) return erro(e, e.startsWith("Seu acesso") || e.startsWith("Você só") ? 403 : 400); }
   for (const op of ops) { const e = await gravarOp(u, op); if (e) return erro(e, e.startsWith("Seu acesso") || e.startsWith("Você só") ? 403 : 400); }

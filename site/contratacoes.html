@@ -1685,7 +1685,18 @@ function demLista() {
 }
 const demSemResp = () => demAtivos().filter(c => c.situacao === "andamento").map(c => ({ c, k: etapaAtual(c).k })).filter(x => x.k && !demDe(x.c, x.k)).map(x => ({ ...x, d: null, st: demSt(x.c, x.k) }));
 // O solicitante vê o registro se o nome gravado bate com o dele (aceita registros antigos só com o primeiro nome)
-const visivel = c => { if (state.role !== "sol" || !state.pessoa) return true; const b = norm(state.pessoa).split(" "), a = norm(c.solicitante); if (!a) return false; if (a.includes(norm(state.pessoa))) return true; return a.split("/").some(p => { const t = p.trim().split(" ").filter(Boolean); return t.length && t.every(x => b.includes(x)); }); };
+// Coordenador também vê o que é dos supervisores dele (mesma regra de api/_lib/ct.js)
+function supervisorDe(nome, chaves) {
+  const t = norm(nome).split(" ");
+  return chaves.map(k => ({ k, p: k.split(" ") })).filter(x => x.p.every(w => t.includes(w)))
+    .sort((a, b) => b.p.length - a.p.length || t.indexOf(b.p[0]) - t.indexOf(a.p[0]))[0]?.k;
+}
+
+function daEquipe(solicitanteNorm, equipe) {
+  if (!equipe) return false;
+  return String(solicitanteNorm || "").split("/").some(n => equipe.minhas.includes(supervisorDe(n, equipe.todas)));
+}
+const visivel = c => { if (state.role !== "sol" || !state.pessoa) return true; if (daEquipe(c.solicitante, window.CT_ACESSO && window.CT_ACESSO.equipe)) return true; const b = norm(state.pessoa).split(" "), a = norm(c.solicitante); if (!a) return false; if (a.includes(norm(state.pessoa))) return true; return a.split("/").some(p => { const t = p.trim().split(" ").filter(Boolean); return t.length && t.every(x => b.includes(x)); }); };
 const solNaLista = s => !String(s || "").trim() || String(s).split("/").every(x => solOficiais().some(o => norm(o) === norm(x)));
 
 /* ===================== Base compartilhada ===================== */
@@ -2184,10 +2195,10 @@ function resultadoTxt(x) {
   if (!x.motivoCancel || x.motivoCancel === "Não informado") return "Cancelado, sem motivo registrado";
   return `Cancelado: ${x.motivoCancel.toLowerCase()}${x.motivoTexto ? ` (${x.motivoTexto})` : ""}`;
 }
+const contaEtapas = c => { const l = ETAPAS.filter(e => !e.opc); return { ok: l.filter(e => feito(c.etapas?.[e.k])).length, total: l.length }; };
 function progressoTxt(x) {
-  const obr = ETAPAS.filter(e => !e.opc && x.etapas?.[e.k]?.s !== "na");
-  const ok = obr.filter(e => x.etapas?.[e.k]?.s === "ok");
-  return `${ok.length} de ${obr.length} etapas concluídas`;
+  const n = contaEtapas(x);
+  return `${n.ok} de ${n.total} etapas concluídas`;
 }
 function anotacoes(x) {
   const n = ETAPAS.map(e => x.etapas?.[e.k]?.t ? `${e.n}: ${x.etapas[e.k].t}` : "").filter(Boolean);
@@ -3096,10 +3107,10 @@ function vBanco() {
 // Janela com o resumo do processo guardado (mesmo padrão da ficha do Banco de talentos)
 function modalBanco(c) {
   const u = chegouAte(c), fs = faseAlcancada(c), par = paradoHa(c);
-  const obr = ETAPAS.filter(e => !e.opc && c.etapas?.[e.k]?.s !== "na"), ok = obr.filter(e => c.etapas?.[e.k]?.s === "ok").length;
+  n = contaEtapas(c);
   const tile = (r, v) => `<div class="tm-t"><span>${r}</span><b>${v}</b></div>`;
   const tiles = [tile("Situação", "No Banco"), tile("No banco desde", c.dataBanco ? br(c.dataBanco) : "—"), tile("Até onde chegou", u ? esc(u.n) : "Nenhuma etapa"), tile("Fase", fs ? esc(fs.n) : "—"),
-    tile("Andamento", `${ok} de ${obr.length} etapas`), tile("Aberto em", c.data ? br(c.data) : "—"), tile("Última movimentação", par == null ? "—" : par === 0 ? "hoje" : "há " + esc(tempoTxt(par))), tile("Cidade e base", `${esc(c.cidade || "—")}${c.base ? ` <small>${esc(baseNome(c.base))}</small>` : ""}`)].join("");
+    tile("Andamento", `${n.ok} de ${n.total} etapas`), tile("Aberto em", c.data ? br(c.data) : "—"), tile("Última movimentação", par == null ? "—" : par === 0 ? "hoje" : "há " + esc(tempoTxt(par))), tile("Cidade e base", `${esc(c.cidade || "—")}${c.base ? ` <small>${esc(baseNome(c.base))}</small>` : ""}`)].join("");
   return `<div class="tal-md-ov" data-bfecha="1"></div>
   <div class="tal-md" role="dialog" aria-modal="true" aria-label="Resumo do processo de ${esc(c.nome)}">
     <div class="tal-md-h"><div><span class="tal-md-e">Processo guardado${c.ct ? ` · CT ${esc(c.ct)}` : ""}</span><h2>${esc(c.nome)}</h2><p>${esc(c.funcao || "Função não informada")}${c.base ? ` · ${esc(baseNome(c.base))}` : ""}</p></div><button class="tal-md-x" data-bfecha="1" aria-label="Fechar">×</button></div>
@@ -3354,13 +3365,13 @@ function detalheTal(p) {
 function modalTal(p) {
   const mp = talMP || mapaCandTal(), c = mp.get(p.id) || mp.get(norm(nomeBusca(p.nome)));
   const edita = podeEscrever && state.role === "rh", h0 = p.hist[0], par = c ? paradoHa(c) : null;
-  const obr = c ? ETAPAS.filter(e => !e.opc && c.etapas?.[e.k]?.s !== "na") : [], ok = c ? obr.filter(e => c.etapas?.[e.k]?.s === "ok").length : 0;
+  n = c ? contaEtapas(c) : null;
   const tile = (r, v, cl) => `<div class="tm-t"><span>${r}</span><b class="${cl || ""}">${v}</b></div>`;
   const onde = c ? esc(rotuloAtual(c)[0]) : p.sit === "proc" ? "Sem processo aberto" : "Fora de processo";
   const tiles = [
     tile("Situação", esc(SIT_ROT[p.sit])),
     tile("Onde está", onde),
-    tile("Andamento", c ? `${ok} de ${obr.length} etapas` : "—"),
+    tile("Andamento", c ? `${n.ok} de ${n.total} etapas` : "—"),
     tile("Última movimentação", c ? (par == null ? "—" : par === 0 ? "hoje" : "há " + esc(tempoTxt(par))) : "—"),
     tile("Último registro", h0 && h0.d ? br(h0.d) : "sem data"),
     tile("Registros nas planilhas", String(p.hist.length)),
@@ -4733,7 +4744,7 @@ function preencherListas() {
   const plur = (n, s, p) => n + " " + (n === 1 ? s : p);
   const dlS = $("#dl-sol"); dlS.dataset.oficial = "1"; dlS.dataset.fora = "Fora da lista de solicitantes (Integração RM)";
   const grpSol = o => { const p = pessoaRM(o); return p && /GERENTE/.test(norm(p.funcao)) ? 0 : p && /COORDENADOR/.test(norm(p.funcao)) ? 1 : 2; };
-  dlS.innerHTML = (state.role === "sol" && state.pessoa ? [state.pessoa] : solOficiais()).slice().sort((x, y) => grpSol(x) - grpSol(y) || x.localeCompare(y)).map(o => { const p = pessoaRM(o), k2 = Object.keys(cont).find(x => norm(x) === norm(o)); const g = p && /GERENTE/.test(norm(p.funcao)) ? "Gerência" : p && /COORDENADOR/.test(norm(p.funcao)) ? "Coordenação" : "Supervisão e fiscalização";
+  dlS.innerHTML = (state.role === "sol" && state.pessoa ? [state.pessoa, ...solOficiais().filter(o => daEquipe(o, window.CT_ACESSO && window.CT_ACESSO.equipe))] : solOficiais()).slice().sort((x, y) => grpSol(x) - grpSol(y) || x.localeCompare(y)).map(o => { const p = pessoaRM(o), k2 = Object.keys(cont).find(x => norm(x) === norm(o)); const g = p && /GERENTE/.test(norm(p.funcao)) ? "Gerência" : p && /COORDENADOR/.test(norm(p.funcao)) ? "Coordenação" : "Supervisão e fiscalização";
     return `<option value="${esc(o)}" data-g="${g}" data-sub="${p ? esc(p.funcao.toLowerCase()) + (p.base ? " · " + esc(baseNome(p.base)) : "") : ""}" data-n="${k2 && abertas[k2] ? plur(abertas[k2], "vaga aberta", "vagas abertas") : ""}">`; }).join("");
   const AREA = { GSTC: "Serviços técnicos comerciais", GOMAN: "Operação e manutenção", GERE: "Gerência regional", ADM: "Administrativo", SPOT: "Spot", ALMOXARIFADO: "Almoxarifado", PROJETO: "Projetos", FROTA: "Frota", SESMT: "Segurança e saúde do trabalho", PODA: "Poda" };
   $("#dl-setor").innerHTML = SETORES.map(x => `<option value="${esc(x)}" data-g="Áreas" data-n="${all.filter(c => c.setor === x).length || ""}">`).join("");
@@ -5087,9 +5098,9 @@ function fichaVaga(v) {
   const banco = v.status === "aberta" ? bancoPara(v).slice(0, 8) : [];
   const insc = v.status === "aberta" && state.tal.pronto ? talentos().filter(p => p.sit === "disp" && canonF(p.funcao) === canonF(v.funcao) && p.base === v.base).slice(0, 8) : [];
   const d = dias(v.data), ed = pode();
-  const linha = (c, extra) => { const [r, cl] = rotuloAtual(c), pd = paradoHa(c), ok = ETAPAS.filter(e => !e.opc && c.etapas?.[e.k]?.s === "ok").length, tot = ETAPAS.filter(e => !e.opc).length;
+  const linha = (c, extra) => { const [r, cl] = rotuloAtual(c), pd = paradoHa(c), n = contaEtapas(c);
     return `<div class="fv-p"><div class="fv-pn"><button class="link" data-abrir="${c.id}"><b>${esc(c.nome)}</b></button><span class="muted sm">${esc(c.funcao)} · ${esc(baseNome(c.base) || "sem base")}${c.solicitante ? ` · ${esc(c.solicitante)}` : ""}</span>${miniBar(c)}</div>
-      <div class="fv-pe"><span class="pill ${cl}">${esc(r)}</span><span class="muted sm">${ok} de ${tot} etapas · <span class="dias ${pd > PARADO ? "late" : ""}">${diasTxt(pd)} parado</span></span></div>
+      <div class="fv-pe"><span class="pill ${cl}">${esc(r)}</span><span class="muted sm">${n.ok} de ${n.total} etapas · <span class="dias ${pd > PARADO ? "late" : ""}">${diasTxt(pd)} parado</span></span></div>
       <div class="fv-pa">${extra || ""}</div></div>`; };
   return `<section class="panel fv" id="fichavaga">
     <div class="phd"><h3>${esc(v.funcao)} · ${esc(baseNome(v.base))}</h3><button class="link" data-acao="fv-fecha">Fechar ficha</button></div>

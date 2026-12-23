@@ -4,7 +4,7 @@
 // Recrutamento (gestor) e Solicitante (usuário, para a RP assinada) enviam e baixam.
 import { consulta, rota } from "./_lib/db.js";
 import { comLogin, ok, erro } from "./_lib/auth.js";
-import { visivelPara } from "./_lib/ct.js";
+import { visivelPara, equipeDe } from "./_lib/ct.js";
 
 const MAX_BYTES = 4_000_000; // o limite da Vercel para o corpo da requisição é 4,5 MB
 const TIPOS = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif", "text/plain",
@@ -31,7 +31,8 @@ export const GET = rota(comLogin(async (_req, q, u) => {
     const [meu] = await consulta("select 1 from ct_arquivos where id = $1 and enviado_por = $2", [id, u.id]);
     if (!meu) {
       const docs = await consulta("select solicitante_norm, criado_por::text as criado_por from ct_docs where colecao in ('candidatos', 'vagas') and not removido and strpos(dados::text, $1) > 0", [id]);
-      if (!docs.some(r => r.criado_por === u.id || visivelPara(r.solicitante_norm, u.nome))) return erro("Arquivo não encontrado.", 404);
+      const equipe = await equipeDe(consulta, u);
+      if (!docs.some(r => r.criado_por === u.id || visivelPara(r.solicitante_norm, u.nome, equipe))) return erro("Arquivo não encontrado.", 404);
     }
   }
   const [a] = await consulta("select nome, tipo, conteudo from ct_arquivos where id = $1", [id]);
