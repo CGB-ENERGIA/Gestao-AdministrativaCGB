@@ -6867,6 +6867,7 @@ CUS.css='<style>'+
 '.cus-t td{font-variant-numeric:tabular-nums}.cus-t td.n,.cus-t th.n{text-align:right;white-space:nowrap}.cus-t tr[data-cusab]{cursor:pointer}.cus-t tr[data-cusab]:focus-visible{outline:2px solid currentColor;outline-offset:-2px}.cus-n0 td{font-weight:700}.cus-n1 td:first-child{padding-left:26px}.cus-n2 td:first-child{padding-left:48px;font-size:.95em}.cus-sx{font-style:normal;display:inline-block;width:12px}'+
 '.cus-gn{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}'+
 '@media print{body.cus-print *{visibility:hidden}body.cus-print main,body.cus-print main *{visibility:visible}body.cus-print main{position:absolute;left:0;top:0;width:100%}body.cus-print .cus-bts,body.cus-print .pfbar,body.cus-print .ubar button{display:none!important}body.cus-print main .panel{break-inside:avoid}body.cus-print main *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
+'.cus-rolar{max-height:520px;overflow-y:auto;overscroll-behavior:contain;padding-right:8px;scrollbar-width:thin}@media print{.cus-rolar{max-height:none;overflow:visible}}.cus-de{display:block;font-style:normal;font-size:11px;font-weight:600;color:var(--c-sub)}'+
 '@media(max-width:700px){.cus-hero{padding:16px}.cus-bars .cus-bar{grid-template-columns:1fr auto;gap:4px 10px}.cus-bar>span,.cus-bar small{grid-column:1/-1;text-align:left}}</style>';
 
 /* título com a conclusão */
@@ -6934,6 +6935,14 @@ CUS.drill=function(F){let L=F;CUS.d.forEach((v,i)=>{L=L.filter(r=>CUS.NIV[i][1](
   const n=CUS.d.length,kf=CUS.NIV[n][1],G=CUS.grupo(L,[],kf,m=>m[4]).sort((a,b)=>b[1].real-a[1].real),tot=G.reduce((s,x)=>s+x[1].real,0)||1,mx=Math.max(1,...G.map(x=>x[1].real)),fim=n===CUS.NIV.length-1;
   const trilha='<nav class="cus-trilha" aria-label="Caminho">'+['Tudo'].concat(CUS.d).map((v,i)=>i===n?'<b>'+esc(v)+'</b>':'<button type="button" data-cusvolta="'+i+'">'+esc(v)+'</button>').join('<span>›</span>')+'</nav>';
   return CUS.painel('Onde gastamos · por '+CUS.NIV[n][0].toLowerCase(),CUS.mi(tot)+(fim?'':' · clique numa linha para descer'),trilha+CUS.barras(G.slice(0,25).map(([k,x])=>'<div class="cus-bar'+(fim?'':' cus-ir')+'"'+(fim?'':' data-cusir="'+esc(k)+'" tabindex="0" role="button"')+'><span>'+esc(k)+'</span><div class="cus-bt"><i style="width:'+(Math.max(0,x.real)/mx*100).toFixed(1)+'%"></i></div><b>'+CUS.val(x.real)+'</b><small>'+CUS.d1(x.real/tot*100)+'%</small></div>').join(''))+(G.length>25?'<p class="tnota">Mostrando os 25 maiores de '+G.length+'.</p>':''))};
+/* ao lado do "por gerência": os maiores tipos de gasto, seguindo o que estiver aberto nele */
+CUS.topTipos=function(){if(!CUS.temLanc())return '<p class="tnota">Carregando os lançamentos...</p>';
+  const q={};CUS.d.forEach((v,i)=>q[['gn','ccn','dg','dga'][i]]=v);const L=CUS.lf(q),M=new Map();let tot=0;
+  L.forEach(l=>{tot+=l.v;const k=l.dga+'|'+l.tp;let o=M.get(k);if(!o)M.set(k,o={dga:l.dga,tp:l.tp,v:0});o.v+=l.v});
+  const G=[...M.values()].sort((a,b)=>b.v-a.v),top=G;if(!top.length||tot<=0)return '<p class="tnota">Sem lançamentos neste filtro.</p>';
+  const mx=Math.max(1,top[0].v),pc=v=>CUS.d1(v/tot*100)+'%',dez=G.slice(0,10),soma=dez.reduce((a,g)=>a+g.v,0);
+  return '<p class="cus-conc">'+esc(top[0].tp)+' ('+esc(CUS.nome(top[0].dga))+') é o maior gasto: '+pc(top[0].v)+'. Os '+dez.length+' maiores somam '+pc(soma)+'. Role a lista para ver os '+G.length+' tipos.</p><div class="cus-rolar" tabindex="0">'+CUS.barras(top.map(g=>'<div class="cus-bar cus-clk" tabindex="0" title="Ver os lançamentos"'+CUS.q_({t:CUS.nome(g.dga)+' · '+g.tp,q:Object.assign({},q,{dga:g.dga,tp:g.tp})})+'><span>'+esc(g.tp)+'<em class="cus-de">'+esc(CUS.nome(g.dga))+'</em></span><div class="cus-bt"><i style="width:'+(Math.max(0,g.v)/mx*100).toFixed(1)+'%"></i></div><b>'+CUS.val(g.v)+'</b><small>'+pc(g.v)+'</small></div>').join(''))+'</div>'+
+    '<p class="tnota">Só lançamentos de contas a pagar e baixados (sem provisões nem oficina interna). Clique numa linha para ver os lançamentos.</p>'};
 CUS.causas=function(F,M){if(CUS.semMeta())return '';const fora=CUS.porContrato(F,M).filter(([,x])=>x.meta>0&&x.real>x.meta);if(!fora.length)return '';
   return fora.map(([ct,t])=>{const G=CUS.grupo(F.filter(r=>r[3]===ct),M.filter(m=>m[1]===ct),r=>r[6],m=>m[2]).map(([k,x])=>[k,x.real-x.meta,x]);const sobe=G.filter(g=>g[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5),desce=G.filter(g=>g[1]<0).sort((a,b)=>a[1]-b[1]).slice(0,3),mx=Math.max(1,...sobe.concat(desce).map(g=>Math.abs(g[1])));
     const linha=([k,d,x])=>'<div class="cus-bar"><span>'+esc(k)+'</span><div class="cus-bt"><i class="'+(d>0?'nao':'ate')+'" style="width:'+(Math.abs(d)/mx*100).toFixed(1)+'%"></i></div><b class="'+(d>0?'nao':'ate')+'">'+(d>0?'+':'−')+CUS.mi(Math.abs(d))+'</b><small>'+CUS.mi(x.real)+' de '+CUS.mi(x.meta)+'</small></div>';
@@ -7060,7 +7069,7 @@ CUS.vis.geral=(t,F,M,B)=>CUS.faixa(t,B)+CUS.formacao(t)+CUS.leitura(t,F,M,B)+CUS
   CUS.q('Prioridade: quanto gasta × % da meta',CUS.matriz(F,M))+CUS.q('Saúde dos gastos',CUS.saude(F,M)));
 CUS.vis.onde=(t,F,M)=>CUS.grade(
   CUS.q('Onde está o dinheiro',CUS.arvore(F,M),12)+
-  CUS.drill(F).replace('<div class="panel">','<div class="panel cus-c6">')+CUS.q('Maiores gastos (% do total · % acumulado)',CUS.pareto(F,M))+
+  CUS.drill(F).replace('<div class="panel">','<div class="panel cus-c6">')+CUS.q('O que mais gastamos · por tipo',CUS.topTipos(),6)+CUS.q('Maiores gastos (% do total · % acumulado)',CUS.pareto(F,M))+
   CUS.q('Quem gasta: gerência',CUS.partes(F,4))+CUS.q('Por contrato',CUS.partes(F,3))+
   CUS.mapa().replace('<div class="panel">','<div class="panel cus-c12">')+
   CUS.q('Meta por contrato',CUS.bala(F,M),12)+CUS.causas(F,M).replace(/<div class="panel">/g,'<div class="panel cus-c12">')+
