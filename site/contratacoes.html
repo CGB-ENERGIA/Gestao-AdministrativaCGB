@@ -1767,7 +1767,7 @@ function salvarCand(c, txt, extra) {
 function reabrirVaga(v) { const x = { ...v, status: "aberta" }; ["fechadaEm", "obsFech", "preenchidaPor", "fechadaAuto", "revisada", "fechadaInteg", "suspensaEm", "motSusp", "suspensaPor"].forEach(k => delete x[k]); return salvarVaga(x); }
 // Vaga suspensa: parada por um tempo (não conta como aberta, não recebe candidato automático); pode ser reativada ou fechada
 const sitVaga = v => v.status === "aberta" ? "Aberta" : v.status === "suspensa" ? "Suspensa" : "Fechada";
-const vagaLigada = v => [...state.cand.values(), ...state.fin.values()].some(c => c.vagaId === v.id || (v.preenchidaPor && c.id === v.preenchidaPor));
+const vagaLigada = v => [...state.cand.values(), ...state.fin.values()].some(c => (c.vagaId === v.id && solBate(c, v)) || (v.preenchidaPor && c.id === v.preenchidaPor));
 function salvarVaga(v) { state.vagas.set(v.id, v); agendar(); return gravar("vagas", v.id, limpa(v)); }
 const novoId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -1870,22 +1870,22 @@ function autoAnaliseInterna(id, silencioso) {
   salvarCand({ ...c, etapas: { ...(c.etapas || {}), jur: nv } }, `${ENOME.jur}: pendente (Enviar planilha para matriz) · automático ao receber o cadastro`, metaAlt("et", "jur", j, nv));
   if (!silencioso) toast("Cadastro recebido. A Análise interna ficou pendente: enviar planilha para matriz.");
 }
-// Qual vaga um candidato sem vínculo preenche: 1º mesmo CT e solicitante; 2º mesmo CT. Sem CT igual, não fecha nenhuma.
+// Qual vaga um candidato sem vínculo preenche: só do mesmo solicitante, com CT igual (ou sem CT).
 const mesmoSol = (a, b) => { const x = norm(a), y = norm(b); return !!(x && y && (x.includes(y) || y.includes(x))); };
+// Candidato só aparece ligado a uma vaga quando o solicitante é o mesmo (candidato com "A/B": vale qualquer um)
+const solBate = (c, v) => String(c.solicitante || "").split("/").some(s => mesmoSolic(s, v.solicitante));
 function escolherVaga(c, exceto) {
   const ab = VAGAS().filter(v => v.status === "aberta" && v.id !== exceto && norm(v.funcao) === norm(c.funcao) && norm(v.base) === norm(c.base)).sort((a, b) => (a.data || "").localeCompare(b.data || ""));
   const ctIgual = v => c.ct && v.ct && v.ct === c.ct, semCt = v => !c.ct || !v.ct;
-  const v1 = ab.find(v => (ctIgual(v) || semCt(v)) && mesmoSol(v.solicitante, c.solicitante));
-  if (v1) return { ...v1, regra: "mesmo CT e solicitante" };
-  const v2 = ab.find(ctIgual);
-  return v2 ? { ...v2, regra: "mesmo CT" } : null;
+  const v1 = ab.find(v => (ctIgual(v) || semCt(v)) && solBate(c, v));
+  return v1 ? { ...v1, regra: "mesmo CT e solicitante" } : null;
 }
 // Integração CGB realizada: fecha a vaga do candidato já na integração (vinculada; sem vínculo, a mesma escolha da conclusão)
 function fecharVagaInteg(c, fim) {
   let v = c.vagaId && state.vagas.get(c.vagaId), auto = false;
   if (v && v.status === "fechada" && v.preenchidaPor === c.id) return { c, txt: "", msg: "" };
-  if (!v || v.status !== "aberta") { v = escolherVaga(c); auto = !!v; }
-  if (!v || v.status !== "aberta") return { c, txt: "", msg: " Nenhuma vaga aberta do mesmo CT; se houver vaga, feche na tela Vagas." };
+  if (!v || v.status !== "aberta" || !solBate(c, v)) { v = escolherVaga(c); auto = !!v; }
+  if (!v || v.status !== "aberta") return { c, txt: "", msg: " Nenhuma vaga aberta do mesmo solicitante e CT; se houver vaga, feche na tela Vagas." };
   const vv = { ...v, status: "fechada", fechadaEm: fim, preenchidaPor: c.id, obsFech: `Preenchida por ${c.nome} (fechada na Integração CGB)`, fechadaInteg: true }; delete vv.regra;
   if (auto) vv.fechadaAuto = v.regra;
   salvarVaga(vv);
@@ -1895,16 +1895,16 @@ function fecharVagaInteg(c, fim) {
 function concluir(c, txt, data, silencioso) {
   const fim = data || HOJE;
   let msgVaga = "";
-  // Automação: fecha a vaga vinculada; sem vínculo, só uma vaga do mesmo CT (de preferência do mesmo solicitante)
+  // Automação: fecha a vaga vinculada; sem vínculo, só uma vaga do mesmo CT e solicitante
   let v = c.vagaId && state.vagas.get(c.vagaId), auto = false;
   const jaFechada = v && v.status === "fechada" && v.preenchidaPor === c.id;
-  if (!jaFechada && (!v || v.status !== "aberta")) { v = escolherVaga(c); auto = !!v; }
+  if (!jaFechada && (!v || v.status !== "aberta" || !solBate(c, v))) { v = escolherVaga(c); auto = !!v; }
   if (jaFechada) msgVaga = ` Vaga de ${v.funcao} em ${baseNome(v.base)} já estava fechada desde a integração.`;
   else if (v && v.status === "aberta") {
     const vv = { ...v, status: "fechada", fechadaEm: fim, preenchidaPor: c.id, obsFech: `Preenchida por ${c.nome}` }; delete vv.regra;
     if (auto) { vv.fechadaAuto = v.regra; c = { ...c, vagaAuto: true }; }
     salvarVaga(vv); msgVaga = ` Vaga de ${v.funcao} em ${baseNome(v.base)} (CT ${v.ct}, ${v.solicitante}) fechada.`; c = { ...c, vagaId: v.id };
-  } else msgVaga = " Nenhuma vaga aberta do mesmo CT; se houver vaga, feche na tela Vagas.";
+  } else msgVaga = " Nenhuma vaga aberta do mesmo solicitante e CT; se houver vaga, feche na tela Vagas.";
   salvarCand(c, txt || "Contratação concluída", { situacao: "concluido", dataFim: fim });
   if (!silencioso) toast(`Contratação de ${c.nome.split(" ")[0]} concluída.${msgVaga}`);
 }
@@ -2674,8 +2674,8 @@ function liderancasRM() {
 // Lista oficial de solicitantes (supervisores, coordenadores e gerentes), editável em Integração RM
 const SOL_PADRAO = ["DEILTON RIBEIRO", "RAIMUNDO HERMESSON", "GUILHERME FONSECA", "LUIS FILIPE", "GABRIEL DO CARMO", "LEONARDO ESTRELA", "JOSIEL MENESES", "EDIVAN CARVALHO", "JORDEN CLEYSON", "DIEGO ALENCAR", "MESSIAS ABREU", "PABLO LOURA", "AFONSO LUCAS", "PAULO SILVA", "MARCOS SALAZAR", "RAFAELA MELO", "MARCOS ANDRADE", "LUIS CARLOS", "VALVICK GOMES"];
 // Nomes acrescentados depois: entram uma única vez na lista já salva (quem editar a lista depois pode tirar sem voltarem)
-const SOL_ACRESCENTADOS = { "2026-12-01": ["ANTONIO ALENCAR", "ANTONIO ABREU", "CAMILA ARAUJO", "EDDY MERCKX", "EVERTON PEREIRA", "GABRIELA MELO", "IGOR DIONISIO", "JAMERSON MIRANDA", "JOAO AZEVEDO", "JOCIVAN SOUSA", "LUCAS MOREIRA", "MATHEUS HELLDER", "MIKEIAS PINHEIRO", "PRYSCILLA FARIA", "RUAN VALMIR", "THIAGO FARIAS", "VALDIR RABELO", "WERBETH CARVALHO", "KLEYTON MAYKO", "CRISTOPHE DANIEL"] };
-SOL_PADRAO.push(...SOL_ACRESCENTADOS["2026-12-01"]);
+const SOL_ACRESCENTADOS = { "2026-12-01": ["ANTONIO ALENCAR", "ANTONIO ABREU", "CAMILA ARAUJO", "EDDY MERCKX", "EVERTON PEREIRA", "GABRIELA MELO", "IGOR DIONISIO", "JAMERSON MIRANDA", "JOAO AZEVEDO", "JOCIVAN SOUSA", "LUCAS MOREIRA", "MATHEUS HELLDER", "MIKEIAS PINHEIRO", "PRYSCILLA FARIA", "RUAN VALMIR", "THIAGO FARIAS", "VALDIR RABELO", "WERBETH CARVALHO", "KLEYTON MAYKO", "CRISTOPHE DANIEL"], "2026-12-23": ["LEOM FABIO GUEDES DA SILVA"] };
+SOL_PADRAO.push(...Object.values(SOL_ACRESCENTADOS).flat());
 state.solOficiais = null;
 function acrescentarSol(d) {
   if (!d || !d.nomes || !podeEscrever || state.role !== "rh") return;
@@ -5009,13 +5009,12 @@ const mesmoSolic = (a, b) => { const x = norm(a).split(" ").filter(Boolean), y =
 const okN = c => ETAPAS.filter(e => c.etapas?.[e.k]?.s === "ok").length;
 function paresCruz() {
   const vs = VAGAS().filter(v => v.status === "aberta"), ligadas = new Set();
-  ANDAMENTO().forEach(c => { if (c.vagaId && state.vagas.get(c.vagaId)?.status === "aberta") ligadas.add(c.vagaId); });
+  ANDAMENTO().forEach(c => { const v = c.vagaId && state.vagas.get(c.vagaId); if (v?.status === "aberta" && solBate(c, v)) ligadas.add(c.vagaId); });
   const livresV = vs.filter(v => !ligadas.has(v.id)).sort((a, b) => (a.data || "").localeCompare(b.data || ""));
-  const livresC = ANDAMENTO().filter(c => etapaAtual(c).tipo !== "nok" && !(c.vagaId && state.vagas.get(c.vagaId)?.status === "aberta")).sort((a, b) => okN(b) - okN(a) || (a.data || "").localeCompare(b.data || ""));   // o mais adiantado primeiro
+  const livresC = ANDAMENTO().filter(c => etapaAtual(c).tipo !== "nok" && !(c.vagaId && state.vagas.get(c.vagaId)?.status === "aberta" && solBate(c, state.vagas.get(c.vagaId)))).sort((a, b) => okN(b) - okN(a) || (a.data || "").localeCompare(b.data || ""));   // o mais adiantado primeiro
   const usado = new Set(), pares = [];
   const casa = (v, c) => !usado.has(c.id) && c.base && norm(c.base) === norm(v.base) && canonF(c.funcao) === canonF(v.funcao) && (!c.ct || !v.ct || String(c.ct) === String(v.ct));
-  [true, false].forEach(mesmoSol => livresV.forEach(v => { if (pares.some(p => p.v.id === v.id)) return;
-    const c = livresC.find(c => casa(v, c) && (!mesmoSol || mesmoSolic(c.solicitante, v.solicitante))); if (c) { usado.add(c.id); pares.push({ v, c }); } }));
+  livresV.forEach(v => { const c = livresC.find(c => casa(v, c) && solBate(c, v)); if (c) { usado.add(c.id); pares.push({ v, c }); } });
   return { pares: pares.sort((a, b) => a.v.funcao.localeCompare(b.v.funcao) || a.v.base.localeCompare(b.v.base) || (a.v.data || "").localeCompare(b.v.data || "")), semCand: livresV.filter(v => !pares.some(p => p.v.id === v.id)).length, ligadas: ligadas.size };
 }
 /* Conferência: vagas ainda abertas que parecem preenchidas por alguém que já fez a Integração CGB ou já foi contratado
@@ -5027,10 +5026,10 @@ function paresFech() {
   const pessoas = [...state.cand.values(), ...state.fin.values()].filter(c => !jaUsado.has(c.id) && (c.situacao === "concluido" || (c.situacao === "andamento" && c.etapas?.icgb?.s === "ok")))
     .sort((a, b) => dataInteg(a).localeCompare(dataInteg(b)));
   const usado = new Set(), pares = [];
-  pessoas.forEach(c => { const v = c.vagaId && state.vagas.get(c.vagaId); if (v && v.status === "aberta") { usado.add(c.id); pares.push({ v, c, regra: "vinculada" }); } });
+  pessoas.forEach(c => { const v = c.vagaId && state.vagas.get(c.vagaId); if (v && v.status === "aberta" && solBate(c, v)) { usado.add(c.id); pares.push({ v, c, regra: "vinculada" }); } });
   const casa = (v, c) => !usado.has(c.id) && c.base && norm(c.base) === norm(v.base) && canonF(c.funcao) === canonF(v.funcao) && (!c.ct || !v.ct || String(c.ct) === String(v.ct)) && (!v.data || !dataInteg(c) || v.data <= dataInteg(c));
-  [true, false].forEach(mesmoSol => abertas.forEach(v => { if (pares.some(p => p.v.id === v.id)) return;
-    const c = pessoas.find(c => casa(v, c) && (!mesmoSol || mesmoSolic(c.solicitante, v.solicitante))); if (c) { usado.add(c.id); pares.push({ v, c, regra: mesmoSol ? "mesmo solicitante" : "mesmo CT, função e base" }); } }));
+  abertas.forEach(v => { if (pares.some(p => p.v.id === v.id)) return;
+    const c = pessoas.find(c => casa(v, c) && solBate(c, v)); if (c) { usado.add(c.id); pares.push({ v, c, regra: "mesmo solicitante" }); } });
   return pares.sort((a, b) => dataInteg(b.c).localeCompare(dataInteg(a.c)) || a.v.funcao.localeCompare(b.v.funcao));
 }
 function painelFech() {
@@ -5061,7 +5060,7 @@ function painelCruz() {
   const X = state.vcruz; if (!X) return "";
   const n = X.pares.filter(p => !X.fora.has(p.v.id)).length;
   return `<section class="panel" id="vcruz"><div class="phd"><h3>Cruzar vagas com candidatos em processo</h3></div>
-    <p class="muted sm" style="margin-top:0">Para cada vaga aberta ainda sem candidato, o sistema procura um candidato em processo (sem vaga) com o mesmo CT, função e base, de preferência do mesmo solicitante. Com o vínculo, a vaga fecha sozinha quando a contratação for concluída.</p>
+    <p class="muted sm" style="margin-top:0">Para cada vaga aberta ainda sem candidato, o sistema procura um candidato em processo (sem vaga) com o mesmo solicitante, CT, função e base. Com o vínculo, a vaga fecha sozinha quando a contratação for concluída.</p>
     <div class="kpis k3" style="margin-bottom:12px"><div class="kpi kpi-static"><span class="kpi-n">${X.pares.length}</span><span class="kpi-rot">Vagas com candidato encontrado</span></div><div class="kpi kpi-static"><span class="kpi-n">${X.semCand}</span><span class="kpi-rot">Vagas abertas sem candidato</span><span class="kpi-sub">ninguém em processo para elas</span></div><div class="kpi kpi-static"><span class="kpi-n">${X.ligadas}</span><span class="kpi-rot">Já estavam vinculadas</span></div></div>
     ${X.pares.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th><input type="checkbox" data-cruzall aria-label="Marcar todos"${X.fora.size ? "" : " checked"}></th><th>Vaga (aberta em)</th><th>CT</th><th>Função</th><th>Base</th><th>Solicitante da vaga</th><th>Candidato</th><th>Desde</th><th>Etapa</th></tr></thead><tbody>
     ${X.pares.map(({ v, c }) => `<tr><td><input type="checkbox" data-cruz="${esc(v.id)}"${X.fora.has(v.id) ? "" : " checked"} aria-label="Vincular"></td><td>${br(v.data)}</td><td>${esc(v.ct)}</td><td>${esc(v.funcao)}</td><td>${esc(baseNome(v.base))}</td><td>${esc(v.solicitante)}</td><td><button class="link" data-abrir="${esc(c.id)}">${esc(c.nome)}</button>${!mesmoSolic(c.solicitante, v.solicitante) ? `<div class="muted sm">solicitante no candidato: ${esc(c.solicitante || "—")}</div>` : ""}</td><td>${br(c.data)}</td><td>${esc((ETAPAS.find(e => e.k === etapaAtual(c).k) || {}).n || "")}</td></tr>`).join("")}
@@ -5082,8 +5081,8 @@ document.addEventListener("change", e => {
 /* ===================== Ficha da vaga: a vaga e todo mundo que está concorrendo a ela ===================== */
 function fichaVaga(v) {
   if (!v) return "";
-  const and = ANDAMENTO().filter(visivel), lig = [...state.cand.values()].filter(c => c.vagaId === v.id && visivel(c));
-  const conc = and.filter(c => c.vagaId !== v.id && canonF(c.funcao) === canonF(v.funcao) && norm(c.base) === norm(v.base))
+  const and = ANDAMENTO().filter(visivel), lig = [...state.cand.values()].filter(c => c.vagaId === v.id && visivel(c) && solBate(c, v));
+  const conc = and.filter(c => c.vagaId !== v.id && canonF(c.funcao) === canonF(v.funcao) && norm(c.base) === norm(v.base) && solBate(c, v))
     .sort((a, b) => ETAPAS.filter(e => b.etapas?.[e.k]?.s === "ok").length - ETAPAS.filter(e => a.etapas?.[e.k]?.s === "ok").length);
   const banco = v.status === "aberta" ? bancoPara(v).slice(0, 8) : [];
   const insc = v.status === "aberta" && state.tal.pronto ? talentos().filter(p => p.sit === "disp" && canonF(p.funcao) === canonF(v.funcao) && p.base === v.base).slice(0, 8) : [];
@@ -5100,8 +5099,8 @@ function fichaVaga(v) {
     ${indSecao(v)}
     <div class="fv-sec"><h4>Vinculado a esta vaga <span class="count">${lig.length}</span></h4><p class="muted sm">Quando a contratação desta pessoa for concluída, a vaga fecha sozinha.</p>
       ${lig.length ? lig.map(c => linha(c, ed && c.situacao === "andamento" ? `<button class="btn sm" data-fvdesv="${c.id}">Desvincular</button>` : `<span class="pill ${SIT[c.situacao]?.[1] || ""}">${esc(SIT[c.situacao]?.[0] || c.situacao)}</span>`)).join("") : `<div class="empty sm">Ninguém vinculado ainda. Vincule uma das pessoas abaixo ou clique em Indicar.</div>`}</div>
-    <div class="fv-sec"><h4>Também em processo para ${esc(v.funcao)} em ${esc(baseNome(v.base))} <span class="count">${conc.length}</span></h4><p class="muted sm">Mesma função e base, da mais adiantada para a menos. Quem já está ligado a outra vaga aparece indicado.</p>
-      ${conc.length ? conc.map(c => { const ov = c.vagaId && state.vagas.get(c.vagaId); return linha(c, (ov ? `<span class="muted sm">já ligado à vaga de ${br(ov.data)}${ov.solicitante ? " · " + esc(ov.solicitante) : ""}</span>` : "") + (ed && v.status === "aberta" && !lig.length ? `<button class="btn sm primary" data-fvvinc="${c.id}">${ov ? "Trocar para esta vaga" : "Vincular a esta vaga"}</button>` : "")); }).join("") : `<div class="empty sm">Ninguém mais em processo para esta função e base.</div>`}</div>
+    <div class="fv-sec"><h4>Também em processo para ${esc(v.funcao)} em ${esc(baseNome(v.base))} <span class="count">${conc.length}</span></h4><p class="muted sm">Mesma função, base e solicitante, da mais adiantada para a menos. Quem já está ligado a outra vaga aparece indicado.</p>
+      ${conc.length ? conc.map(c => { const ov = c.vagaId && state.vagas.get(c.vagaId); return linha(c, (ov ? `<span class="muted sm">já ligado à vaga de ${br(ov.data)}${ov.solicitante ? " · " + esc(ov.solicitante) : ""}</span>` : "") + (ed && v.status === "aberta" && !lig.length ? `<button class="btn sm primary" data-fvvinc="${c.id}">${ov ? "Trocar para esta vaga" : "Vincular a esta vaga"}</button>` : "")); }).join("") : `<div class="empty sm">Ninguém mais em processo para esta função, base e solicitante.</div>`}</div>
     ${v.status === "aberta" ? `<div class="fv-sec"><h4>Quem pode entrar <span class="count">${banco.length + insc.length}</span></h4>
       ${banco.length ? `<p class="muted sm">Processos guardados no Banco de talentos que servem (mesma função, até 100 km):</p>${banco.map(c => `<div class="fv-q"><button class="link" data-abrir="${c.id}">${esc(c.nome)}</button><span class="muted sm">${(chegouAte(c) || {}).n ? "aprovado até " + esc(chegouAte(c).n) : "nenhuma etapa aprovada"}</span></div>`).join("")}` : ""}
       ${insc.length ? `<p class="muted sm">Inscritos disponíveis com a mesma função e base mais próxima:</p>${insc.map(p => `<div class="fv-q"><span>${esc(p.nome)}</span><span class="muted sm">${esc(p.cidade ? titulo(p.cidade) : "")}${p.ult ? " · inscrito em " + br(p.ult) : ""}</span>${ed ? `<button class="btn sm" data-talchamar="${p.id}">Chamar para processo</button>` : ""}</div>`).join("")}` : ""}
@@ -5141,7 +5140,7 @@ function vVagas() {
   vs = vs.filter(v => passaV(v));
   vs.sort((a, b) => (a.data || "").localeCompare(b.data || ""));
   EXP.v = { B: "vagas", titulo: "Vagas", linhas: vs, total: totalV, filtros: ativosV.map(a => a[1]) };
-  const cand = v => and.filter(c => canonF(c.funcao) === canonF(v.funcao) && norm(c.base) === norm(v.base)), lig = v => and.find(c => c.vagaId === v.id);
+  const cand = v => and.filter(c => canonF(c.funcao) === canonF(v.funcao) && norm(c.base) === norm(v.base) && solBate(c, v)), lig = v => and.find(c => c.vagaId === v.id && solBate(c, v));
   const pgV = paginar("vagas", vs, JSON.stringify(f) + state.role + state.pessoa);
   const nFech = podeVaga() ? (state.vfech ? state.vfech.pares.length : paresFech().length) : 0;
   return `
@@ -5158,10 +5157,10 @@ function vVagas() {
   <div class="panel">
     ${vs.length ? `<div class="table-wrap"><table><thead><tr><th>Aberta em</th><th>CT</th><th>Função</th><th>Base</th><th>Solicitante</th><th>Setor</th><th class="n">Candidatos</th><th>Situação</th><th></th></tr></thead><tbody>
       ${pgV.itens.map(v => { const cs = cand(v), d = dias(v.data); return `<tr class="vg-row${state.vagaSel === v.id ? " sel" : ""}" data-fvrow="${esc(v.id)}"><td>${br(v.data)}${v.status === "aberta" && d != null ? ` <span class="dias ${d > 30 ? "late" : ""}">${d} d</span>` : ""}</td><td>${esc(v.ct)}</td><td><button class="link fv-abre" data-fvabre="${v.id}" title="Ver a vaga e quem está concorrendo"><b>${esc(v.funcao)}</b></button>${indPend(v) ? ` <span class="pill p-info" title="Indicações aguardando cadastro">${indPend(v)} indicado${indPend(v) > 1 ? "s" : ""}</span>` : ""}${v.obs ? `<div class="muted sm">${esc(v.obs)}</div>` : ""}</td><td>${esc(baseNome(v.base))}</td><td>${esc(v.solicitante)}</td><td>${esc(v.setor)}${etiquetasArea(v).filter(t => t !== String(v.setor || "").toUpperCase()).map(t => `<div class="muted sm">${esc(t)}</div>`).join("")}</td>
-        <td class="n">${v.status === "aberta" && lig(v) ? `<button class="link" data-abrir="${lig(v).id}" title="Candidato vinculado a esta vaga">${esc(lig(v).nome.split(" ")[0])} ✓</button><div class="muted sm">${cs.length} no total</div>` : v.status === "aberta" ? (cs.length ? `<button class="link" data-candfiltro="${esc(v.funcao)}|${esc(v.base)}">${cs.length}</button>` : `<span class="pill p-crit">0</span>`) : "—"}</td>
+        <td class="n">${v.status === "aberta" && lig(v) ? `<button class="link" data-abrir="${lig(v).id}" title="Candidato vinculado a esta vaga">${esc(lig(v).nome.split(" ")[0])} ✓</button><div class="muted sm">${cs.length} no total</div>` : v.status === "aberta" ? (cs.length ? `<button class="link" data-candfiltro="${esc(v.funcao)}|${esc(v.base)}|${esc(v.id)}">${cs.length}</button>` : `<span class="pill p-crit">0</span>`) : "—"}</td>
         <td>${v.status === "aberta" ? `<span class="pill p-acc">Aberta</span>` : v.status === "suspensa" ? `<span class="pill p-warn">Suspensa</span>${v.suspensaEm ? ` <span class="muted sm">${br(v.suspensaEm)}</span>` : ""}${v.motSusp ? `<div class="muted sm">${esc(v.motSusp)}</div>` : ""}` : `<span class="pill p-ok">Fechada</span>${v.fechadaEm ? ` <span class="muted sm">${br(v.fechadaEm)}</span>` : ""}${v.preenchidaPor && getCand(v.preenchidaPor) ? `<div class="sm"><button class="link" data-abrir="${v.preenchidaPor}">${esc(getCand(v.preenchidaPor).nome)}</button>${v.fechadaAuto ? ` <span class="muted">(automático: ${esc(v.fechadaAuto)})</span>` : ""}</div>` : v.obsFech ? `<div class="muted sm">${esc(v.obsFech)}</div>` : ""}`}</td>
         <td><div class="actions nowrap">${v.status === "aberta" && pode() ? `<button class="btn sm" data-indicar="${v.id}">Indicar</button>` : ""}${podeVaga() ? `<button type="button" class="btn sm ic" data-vgedit="${esc(v.id)}" title="Editar vaga" aria-label="Editar vaga de ${esc(v.funcao)} em ${esc(baseNome(v.base))}">${ico("editar")}</button>` : ""}${pode() ? `<button type="button" class="btn sm ic dl${vagaLigada(v) ? " off" : ""}" data-vgdel="${esc(v.id)}" ${vagaLigada(v) ? 'aria-disabled="true"' : ""} title="${vagaLigada(v) ? "Não dá para remover: a vaga está ligada a um candidato" : "Remover vaga"}" aria-label="Remover vaga de ${esc(v.funcao)} em ${esc(baseNome(v.base))}">${ico("lixo")}</button>` : ""}${maisMenu([
-          v.status === "aberta" && cs.length ? `<button role="menuitem" data-candfiltro="${esc(v.funcao)}|${esc(v.base)}">Ver os ${cs.length} candidatos</button>` : "",
+          v.status === "aberta" && cs.length ? `<button role="menuitem" data-candfiltro="${esc(v.funcao)}|${esc(v.base)}|${esc(v.id)}">Ver os ${cs.length} candidatos</button>` : "",
           v.status === "aberta" && bancoPara(v).length ? `<button role="menuitem" data-bancovaga="${v.id}">Ver ${bancoPara(v).length} no Banco de talentos</button>` : "",
           podeVaga() ? ((v.status === "aberta" ? `<button role="menuitem" data-suspvaga="${v.id}">Suspender vaga</button><button role="menuitem" data-fechavaga="${v.id}">Fechar vaga</button>` : v.status === "suspensa" ? `<button role="menuitem" data-reativavaga="${v.id}">Reativar vaga</button><button role="menuitem" data-fechavaga="${v.id}">Fechar vaga</button>` : `<button role="menuitem" data-reabrevaga="${v.id}">Reabrir vaga</button>`) + `<button role="menuitem" data-dupvaga="${v.id}">Duplicar vaga</button>`) : ""])}</div></td></tr>`; }).join("")}
     </tbody></table></div>${pgV.nav}` : `<div class="empty">Nenhuma vaga com esses filtros.</div>`}
@@ -5372,7 +5371,7 @@ function detalhe(c) {
       <div><dt>Abertura</dt><dd>${br(c.data)}</dd></div><div><dt>Solicitante</dt><dd>${esc(c.solicitante || "—")}</dd></div>
       <div><dt>Setor</dt><dd>${esc(c.setor || "—")}</dd></div><div><dt>Centro de custo</dt><dd>${esc(ccRot(c.ccusto) || "—")}</dd></div>
       ${c.dataFim ? `<div><dt>Encerrado em</dt><dd>${br(c.dataFim)}</dd></div>` : ""}${c.motivoCancel ? `<div><dt>Motivo</dt><dd>${esc(motivoTxt(c))}</dd></div>` : ""}
-      ${c.vagaId && state.vagas.get(c.vagaId) ? `<div><dt>Vaga</dt><dd>${br(state.vagas.get(c.vagaId).data)} · ${esc(state.vagas.get(c.vagaId).solicitante)}</dd></div>` : ""}
+      ${c.vagaId && state.vagas.get(c.vagaId) && solBate(c, state.vagas.get(c.vagaId)) ? `<div><dt>Vaga</dt><dd>${br(state.vagas.get(c.vagaId).data)} · ${esc(state.vagas.get(c.vagaId).solicitante)}</dd></div>` : ""}
     </dl>${c.obs ? `<p class="muted" style="margin:0">${esc(c.obs)}</p>` : ""}`}
     ${ativo ? notaRM(c) : ""}
     ${ed && nok ? `<div class="note crit"><span><b>${esc(listaTxt(nokLista(c).map(nokItem)))}.</b> ${nok.k === "ta" && (c.etapas.ta.rt || 0) < RT_MAX && nokLista(c).length === 1 ? "Agende o reteste na etapa abaixo ou encerre o processo." : "Encerre o processo ou altere o resultado se o candidato for refazer a etapa."}</span><button class="btn danger sm" data-encerrar-nok="${nokLista(c).length > 1 ? "*" : nok.k}">Encerrar como reprovado</button></div>` : ""}
@@ -6168,7 +6167,7 @@ const EXB = {
     linhas: () => VAGAS(),
     cols: [["funcao", "Função", v => v.funcao || ""], ["base", "Base", v => baseNome(v.base)], ["ct", "CT", v => v.ct || ""], ["sol", "Solicitante", v => v.solicitante || ""], ["setor", "Setor", v => v.setor || ""],
       ["cc", "Centro de custo", v => ccRot(v.ccusto)], ["motivo", "Motivo", v => v.motivo || ""], ["data", "Aberta em", v => brL(v.data)], ["sit", "Situação", v => sitVaga(v)],
-      ["diasab", "Dias aberta", v => v.status === "aberta" ? (dias(v.data) ?? "") : ""], ["vinc", "Candidato vinculado", v => { const c = [...state.cand.values(), ...state.fin.values()].find(x => x.vagaId === v.id); return c ? titulo(c.nome) : ""; }], ["obs", "Observação", v => v.obs || v.observacao || ""]],
+      ["diasab", "Dias aberta", v => v.status === "aberta" ? (dias(v.data) ?? "") : ""], ["vinc", "Candidato vinculado", v => { const c = [...state.cand.values(), ...state.fin.values()].find(x => x.vagaId === v.id && solBate(x, v)); return c ? titulo(c.nome) : ""; }], ["obs", "Observação", v => v.obs || v.observacao || ""]],
     sits: ["aberta", "suspensa", "fechada"], sitDe: v => v.status === "aberta" || v.status === "suspensa" ? v.status : "fechada", sitRot: { aberta: "Aberta", suspensa: "Suspensa", fechada: "Fechada" } },
   tal: { n: "Banco de talentos", d: "Inscritos das planilhas", dataRot: "Última inscrição", dataDe: p => p.ult,
     linhas: () => talentos(),
@@ -6464,7 +6463,7 @@ document.addEventListener("click", e => {
     return;
   }
   if (d.bancovaga) { const v = state.vagas.get(d.bancovaga); if (v) { state.bf = { q: "", funcao: v.funcao, base: "", fase: "" }; state.bancoVaga = v.id; state.bancoAba = "processos"; state.sel = null; ir("banco"); } return; }
-  if (d.retvaga) { const c = getCand(state.sel), v = state.vagas.get(d.retvaga); if (c && v) { salvarCand(aplicarSemCNH({ ...c, vagaId: v.id }, v), `Retomado do Banco de talentos para a vaga de ${v.funcao} em ${baseNome(v.base)}`, { situacao: "andamento" }); state.filtro.chip = "todos"; toast("Processo retomado e ligado à vaga."); ir("candidatos", c.id); } return; }
+  if (d.retvaga) { const c = getCand(state.sel), v = state.vagas.get(d.retvaga); if (c && v) { salvarCand(aplicarSemCNH({ ...c, vagaId: v.id, solicitante: v.solicitante || c.solicitante }, v), `Retomado do Banco de talentos para a vaga de ${v.funcao} em ${baseNome(v.base)}`, { situacao: "andamento" }); state.filtro.chip = "todos"; toast("Processo retomado e ligado à vaga."); ir("candidatos", c.id); } return; }
   if (d.pag) { const [k, n] = d.pag.split("|"); if (state.pag[k]) state.pag[k].p = +n; render(); const al = document.querySelector(".pag"); if (al) al.closest(".panel")?.scrollIntoView({ block: "start" }); return; }
   if (d.aba) { state.dadosAba = d.aba; render(); return; }
   if (d.faseIr) { const c = getCand(state.sel); if (c) { fasesAbertas(c).add(d.faseIr); render(); document.querySelector(`details[data-fase="${d.faseIr}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }); } return; }
@@ -6476,7 +6475,7 @@ document.addEventListener("click", e => {
   if (d.chipnav) { state.filtro.chip = d.chipnav; state.filtro.etapa = ""; return ir("candidatos"); }
   if (d.etapanav) { const k = Object.keys(ENOME).find(x => ENOME[x] === d.etapanav); state.filtro.chip = "todos"; state.filtro.etapa = k || (d.etapanav.startsWith("Com reprovação") ? "nok" : "pronto"); return ir("candidatos"); }
   if (d.histmes) { const [ay, am] = d.histmes.split("-").map(Number); state.hf = { ...state.hf, mes: "", de: d.histmes + "-01", ate: d.histmes + "-" + String(new Date(ay, am, 0).getDate()).padStart(2, "0"), sit: "concluido" }; return ir("historico", null); }
-  if (d.candfiltro) { const [fn, b] = d.candfiltro.split("|"); state.filtro = { ...state.filtro, chip: "todos", funcao: fn, base: b, etapa: "", q: "" }; return ir("candidatos"); }
+  if (d.candfiltro) { const [fn, b, vid] = d.candfiltro.split("|"), v = state.vagas.get(vid); const sols = v ? [...new Set(ANDAMENTO().filter(c => solBate(c, v)).flatMap(solsCand).filter(x => mesmoSolic(x, v.solicitante)))] : []; state.filtro = { ...state.filtro, chip: "todos", funcao: fn, base: b, etapa: "", q: "", sol: sols }; return ir("candidatos"); }
   if (d.abrir) { const c = getCand(d.abrir); if (!c) return; if (c.situacao === "banco") return ir("banco", c.id); if (state.cand.has(c.id)) { if (c.situacao === "suspenso") state.filtro.chip = "suspenso"; return ir("candidatos", c.id); } return ir("historico", c.id); }
   if (d.sel) { state.sel = d.sel; state.cancelando = false; state.editando = false; render(); if (innerWidth < 900) document.querySelector(".dupla > section:last-child")?.scrollIntoView({ behavior: "smooth" }); return; }
   if (d.xl) { if (d.xl === "c") xlAbrir(); else exportarVisao(d.xl); return; }
