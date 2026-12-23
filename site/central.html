@@ -6875,11 +6875,41 @@ CUS.pagina=function(titulo,sub,corpo){return CUS.css+CUS.topo(titulo,sub)+CUS.ba
 CUS.rodape=function(){const at=['cp','prov','ofi'].map(k=>{const u=CUS.porAno(k).map(i=>CUS.D[i].at||0).sort().pop();return CUS.KS[k]+': '+(u?dDia(new Date(u).toISOString()):'não enviado')}).join(' · ');
   return '<p class="tnota">Atualização · '+at+(CUS.D.metas?' · Metas: '+dDia(new Date(CUS.D.metas.at).toISOString()):'')+(caUpd()?' · <a href="#atualiz" data-dsel="cus">atualizar</a>':'')+'</p>'};
 /* painel de envio (Banco de atualizações → Custos) */
-CUS.envio=function(){const st=k=>{if(k==='cp'||k==='prov'||k==='ofi'){const ids=CUS.porAno(k);if(!ids.length)return 'ainda não enviado';return ids.map(i=>{const ms=[...new Set(CUS.D[i].r.map(r=>r[0]))].sort();return i.slice(-4)+': '+ms.length+' mes'+(ms.length===1?'':'es')+' (até '+ms[ms.length-1].slice(5)+')'}).join(' · ')}
-    const d=CUS.D[k];return d?'enviado em '+dDia(new Date(d.at).toISOString())+' · '+esc(d.arq||''):'ainda não enviado'};
-  const slot=k=>'<label class="drop" style="cursor:pointer"><span class="mi">'+ico('upload')+'</span><strong>'+CUS.KS[k]+'</strong><span class="muted">'+esc(CUS.ARQ[k])+'<br>'+st(k)+'</span><input type="file" accept=".xlsx,.xls,.xlsm" data-cusup="'+k+'"'+(k==='cp'||k==='prov'||k==='ofi'?' multiple':'')+' hidden></label>';
-  return CUS.css+'<div class="panel"><div class="phd"><h3>Atualizar Custos (monitoramento)</h3><small>as mesmas planilhas do Power BI · alimenta as telas de Custos</small></div><div class="cus-gn">'+['cp','prov','ofi','metas','ger','gerais'].map(slot).join('')+'</div>'+
-    '<p class="tnota">Contas a pagar, provisões e oficina: cada arquivo troca só os meses que vierem nele (pode mandar o do ano e os de anos anteriores, juntos ou separados). Metas, gerência e gerenciais: o arquivo novo substitui o anterior.</p></div>'};
+/* ----- Custos · atualizar as bases: situação com data e hora, envio por arquivo ou pela pasta inteira ----- */
+CUS.FREQ={cp:'Toda semana',prov:'Toda semana',ofi:'Toda semana',metas:'Quando a meta mudar',ger:'Quando mudar',gerais:'Quando mudar'};
+CUS.situacao=k=>{const anos=k==='cp'||k==='prov'||k==='ofi',ids=anos?CUS.porAno(k):(CUS.D[k]?[k]:[]);if(!ids.length)return null;
+  const d=ids.map(i=>CUS.D[i]).sort((a,b)=>(b.at||0)-(a.at||0))[0],ms=anos?[...new Set(ids.flatMap(i=>CUS.D[i].r.map(r=>r[0])))].sort():[];
+  return {at:d.at||0,arq:d.arq||'',de:ms[0],ate:ms[ms.length-1]}};
+CUS.quando=at=>at?new Date(at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',',' às'):'—';
+CUS.ha=at=>{const h=Math.floor((Date.now()-at)/36e5);if(h<1)return 'há menos de 1 hora';if(h<24)return 'há '+h+(h===1?' hora':' horas');const d=Math.floor(h/24);return 'há '+d+(d===1?' dia':' dias')};
+CUS.envio=function(){const ks=['cp','prov','ofi','metas','ger','gerais'],mes=m=>m?m.slice(5)+'/'+m.slice(0,4):'';
+  const linhas=ks.map(k=>{const s=CUS.situacao(k),dias=s?(Date.now()-s.at)/864e5:null,sem=k==='cp'||k==='prov'||k==='ofi';
+    const sit=!s&&!CUS.ok?['par','Carregando...']:!s?['nao','Nunca enviada']:!sem?['ate','Enviada']:dias<=7?['ate','Em dia']:dias<=30?['par','Atenção']:['nao','Desatualizada'];
+    return '<tr><th scope="row">'+CUS.KS[k]+'<small>'+esc(CUS.ARQ[k])+'</small></th><td><span class="cus-sit '+sit[0]+'">'+sit[1]+'</span></td><td>'+(s?'<b>'+CUS.quando(s.at)+'</b><small>'+CUS.ha(s.at)+'</small>':'—')+'</td><td>'+(s&&s.ate?mes(s.de)+' a '+mes(s.ate):'—')+'</td><td>'+CUS.FREQ[k]+'</td><td><label class="btn sm">'+ico('upload')+' Enviar<input type="file" accept=".xlsx,.xls,.xlsm" data-cusup="'+k+'"'+(sem?' multiple':'')+' hidden></label></td></tr>'}).join('');
+  const ult=Math.max(0,...ks.map(k=>(CUS.situacao(k)||{}).at||0));
+  return CUS.css+'<div class="panel"><div class="phd"><h3>Enviar tudo de uma vez</h3><small>o site reconhece cada planilha pelo nome</small></div><div class="drop cus-pasta" data-cuszona><span class="mi">'+ico('upload')+'</span><strong>Arraste a pasta de Custos para cá</strong><span class="muted">ou escolha abaixo · antes de gravar, o site mostra o total de cada base para você conferir</span><div class="cus-pb"><label class="btn primary sm">Escolher pasta<input type="file" data-cuspasta webkitdirectory multiple hidden></label><label class="btn sm">Escolher vários arquivos<input type="file" data-cuspasta multiple accept=".xlsx,.xls,.xlsm" hidden></label></div></div></div>'+
+    '<div class="panel"><div class="phd"><h3>Situação das bases</h3><small>'+(ult?'última atualização: '+CUS.quando(ult):'nada enviado ainda')+'</small></div><div class="tw"><table class="utab cus-env"><thead><tr><th>Base</th><th>Situação</th><th>Atualizada em</th><th>Dados de</th><th>Quando enviar</th><th></th></tr></thead><tbody>'+linhas+'</tbody></table></div>'+
+    '<p class="tnota">Contas a pagar, provisões e oficina trocam só os meses que vierem no arquivo. Metas, gerência e gerenciais substituem tudo. A Produtividade da equipe tem envio próprio.</p></div>'};
+/* de qual base é o arquivo (pelo nome); cópias, backups e versões antigas ficam de fora */
+CUS.tipoArq=(nome,caminho)=>{const s=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase(),n=s(nome),p=s(caminho);
+  if(!/\.XLS[XM]?$/.test(n)||n.startsWith('~$')||/COPIA|BACKUP/.test(n)||/(BACKUP|ANTIG|VERSAO ANTERIOR|HISTORICO)[^\/]*\//.test(p))return '';
+  if(/^BD[_ ]CONTAS[_ ]A[_ ]PAGAR/.test(n))return 'cp';if(/^BD[_ ]PROVIS/.test(n))return 'prov';if(/^BD[_ ]OFICINA/.test(n))return 'ofi';
+  if(/^METAS\./.test(n))return 'metas';if(/^GERENCIA\./.test(n))return 'ger';if(/^GERENCIAIS\./.test(n))return 'gerais';return ''};
+CUS.enviarPasta=async function(lista){const g={};lista.forEach(([f,c])=>{const k=CUS.tipoArq(f.name,c||f.webkitRelativePath);if(k)(g[k]=g[k]||[]).push(f)});
+  const ks=['gerais','ger','metas','cp','prov','ofi'].filter(k=>g[k]);if(!ks.length){toast('Não achei nenhuma planilha de Custos pelo nome.');return}
+  ['metas','ger','gerais'].forEach(k=>{if(g[k])g[k]=[g[k].sort((a,b)=>b.lastModified-a.lastModified)[0]]});
+  ['cp','prov','ofi'].forEach(k=>{if(g[k])g[k].sort((a,b)=>a.lastModified-b.lastModified)});
+  if(!confirm('Planilhas encontradas:\n\n'+ks.map(k=>CUS.KS[k]+': '+g[k].map(f=>f.name).join(', ')).join('\n')+'\n\nCada base ainda pede confirmação antes de gravar. Continuar?'))return;
+  for(const k of ks)await CUS.enviar(k,g[k])};
+CUS.lerPasta=async e=>{const out=[],anda=async(en,c)=>{if(en.isFile)out.push([await new Promise((ok,no)=>en.file(ok,no)),c+en.name]);else{const r=en.createReader();for(;;){const l=await new Promise((ok,no)=>r.readEntries(ok,no));if(!l.length)break;for(const x of l)await anda(x,c+en.name+'/')}}};
+  for(const en of e)await anda(en,'');return out};
+document.addEventListener('change',e=>{const s=e.target;if(s.matches('[data-cuspasta]')&&s.files.length){const l=[...s.files].map(f=>[f,f.webkitRelativePath]);s.value='';CUS.enviarPasta(l)}});
+document.addEventListener('dragover',e=>{const z=e.target.closest&&e.target.closest('[data-cuszona]');if(z){e.preventDefault();z.classList.add('on')}});
+document.addEventListener('dragleave',e=>{const z=e.target.closest&&e.target.closest('[data-cuszona]');if(z&&!z.contains(e.relatedTarget))z.classList.remove('on')});
+document.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('[data-cuszona]');if(!z||!caUpd())return;e.preventDefault();z.classList.remove('on');
+  const en=[...e.dataTransfer.items||[]].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean),fs=[...e.dataTransfer.files].map(f=>[f,'']);
+  (en.length?CUS.lerPasta(en):Promise.resolve(fs)).then(CUS.enviarPasta,()=>toast('Não consegui ler a pasta.'))});
+CUS.css=CUS.css.replace('</style>','.cus-pasta{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}.cus-pasta.on{outline:3px dashed var(--cgb);outline-offset:-6px}.cus-pb{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:6px}.cus-pb label,.cus-env label{cursor:pointer}.cus-env th small,.cus-env td small{display:block;font-weight:400;color:var(--c-sub);font-size:11px;text-transform:none}.cus-env tbody th{text-align:left}.cus-sit{display:inline-block;padding:2px 10px;border-radius:99px;font-size:11.5px;font-weight:800;border:1px solid currentColor}.cus-sit.ate{color:var(--c-ok)}.cus-sit.par{color:var(--c-med)}.cus-sit.nao{color:var(--c-mau)}</style>');
 CUS.exp=async function(){try{await lib(XLSX_URL);const {F,M}=CUS.fil();const t=CUS.tot(F,M);const wb=XLSX.utils.book_new();
   const linha=(nm,x)=>[nm,Math.round(x.meta*100)/100,Math.round(x.real*100)/100,x.pct==null?'':Math.round(x.pct*1000)/10,Math.round(x.saldo*100)/100];
   const cab=n=>[n,'Meta','Realizado','% da meta','Saldo'];
@@ -7166,7 +7196,7 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
 CUS.css=CUS.css.replace('</style>','.cus-clk{cursor:pointer}.cus-dense .cus-clk:hover{filter:brightness(1.25)}.cus-clk:focus-visible{outline:2px solid currentColor}.cus-mini{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.cus-mini button{font:inherit;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;border:1px solid rgba(127,127,127,.45);background:none;color:inherit;cursor:pointer}.cus-mini button[aria-pressed=true]{background:#9f183c;border-color:#9f183c;color:#fff}.cus-lista{margin:0 0 8px!important;border:2px solid #9f183c!important}.cus-lista td{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cus-det{margin:8px 0;font-size:12.5px}.cus-det summary{cursor:pointer;font-weight:800}.cus-abas button:nth-child(5){border-color:#b92454}.cus-abas button:nth-child(5)[aria-selected=true]{background:#b92454;border-color:#b92454;color:#111}.cus-abas button:nth-child(6){border-color:#7d162a}.cus-abas button:nth-child(6)[aria-selected=true]{background:#7d162a;border-color:#7d162a;color:#111}</style>');
 
 /* ----- Custos · título em manchete, com os 12 meses ----- */
-CUS.topo=function(tit,sub){const {F,M}=CUS.fil(),t=CUS.tot(F,M),A=CUS.fil(Object.assign({},CUS.f,{mes:'',de:'',ate:''})),sem=new Set(CUS.semProv()),sm=CUS.semMeta()||t.pct==null,estourou=[];
+CUS.topo=function(tit,sub){if(!CUS.F)return "";const {F,M}=CUS.fil(),t=CUS.tot(F,M),A=CUS.fil(Object.assign({},CUS.f,{mes:'',de:'',ate:''})),sem=new Set(CUS.semProv()),sm=CUS.semMeta()||t.pct==null,estourou=[];
   const ms=CUS.MN.map((n,i)=>{const mm=String(i+1).padStart(2,'0'),m=CUS.f.ano+'-'+mm,x=CUS.tot(A.F.filter(r=>r[1]===m),A.M.filter(v=>v[0]===m)),vazio=!A.F.some(r=>r[1]===m),c=vazio||sem.has(m)?'p':sm||!x.meta?'s':x.real>x.meta?'n':'v';if(c==='n')estourou.push(n);
     const fora=(CUS.f.mes&&CUS.f.mes!==mm)||(CUS.f.de&&mm<CUS.f.de)||(CUS.f.ate&&mm>CUS.f.ate),dica=n+': '+(vazio?'sem dados':R(x.real)+(x.meta&&!sm?' de '+R(x.meta):'')+(sem.has(m)?' · sem provisões':''));
     return '<button type="button" class="'+c+(fora?' fora':'')+'" data-cusmes="'+mm+'" aria-pressed="'+(CUS.f.mes===mm)+'" title="'+esc(dica)+'" aria-label="'+esc(dica)+'"><i></i>'+n+'</button>'}).join('');
