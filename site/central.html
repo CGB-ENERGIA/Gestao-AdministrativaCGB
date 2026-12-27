@@ -482,7 +482,7 @@ html[data-tema="escuro"] .sg-tp .ico,html[data-tema="escuro"] .sg-ic .ico{stroke
 #ajx .ico{width:26px;height:26px;stroke:#fff;color:#fff}#ajx:hover{transform:scale(1.07)}
 #ajx.pulsa{animation:ajxp 1.6s ease-out 3}@keyframes ajxp{0%{box-shadow:0 0 0 0 rgba(176,40,63,.55),0 12px 28px rgba(61,8,18,.35)}100%{box-shadow:0 0 0 22px rgba(176,40,63,0),0 12px 28px rgba(61,8,18,.35)}}
 body.apres #ajx,body.apres #ajxp{display:none!important}@media print{#ajx,#ajxp,#tour{display:none!important}}
-#ajxp{position:fixed;right:22px;bottom:86px;z-index:851;width:min(380px,calc(100vw - 30px));max-height:calc(100vh - 120px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.25);opacity:0;transform:translateY(10px) scale(.98);pointer-events:none;transition:opacity .18s,transform .18s}
+#ajxp{position:fixed;right:22px;bottom:104px;z-index:851;width:min(380px,calc(100vw - 30px));max-height:calc(100vh - 120px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.25);opacity:0;transform:translateY(10px) scale(.98);pointer-events:none;transition:opacity .18s,transform .18s}
 #ajxp.on{opacity:1;transform:none;pointer-events:auto}
 .ajxp-h{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;color:#fff;background:linear-gradient(135deg,#3d0812,#8d1d31);border-radius:20px 20px 0 0}.ajxp-h button{border:0;background:rgba(255,255,255,.15);color:#fff;width:30px;height:30px;border-radius:10px;cursor:pointer}
 .ajxp-c{padding:14px 16px;display:grid;gap:12px}
@@ -7847,7 +7847,7 @@ function tourIr(k){const st=TOUR[k];let el=null;for(const s of st[0].split(','))
   o.innerHTML='<div class="tour-sp" style="left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px"></div><div class="tour-card" style="left:'+tx+'px;top:'+Math.max(10,ty)+'px;width:'+W+'px" role="dialog" aria-label="Tour guiado"><small>Passo '+(k+1)+' de '+TOUR.length+'</small><b>'+st[1]+'</b><p>'+st[2]+'</p><div><button type="button" data-tour="sair">Sair</button>'+(k?'<button type="button" data-tour="'+(k-1)+'">Anterior</button>':'')+'<button type="button" class="pri" data-tour="'+(k+1)+'">'+(k===TOUR.length-1?'Concluir':'Próximo')+'</button></div></div>';
   o.classList.add('on')}
 function tourFim(){const o=document.getElementById('tour');if(o)o.classList.remove('on');try{localStorage.setItem('central.tour','1')}catch(e){}}
-function tourIniciar(){if(location.hash!=='#entrada'){location.hash='#entrada';setTimeout(()=>tourIr(0),700)}else tourIr(0)}
+function tourIniciar(){if(temRobo()&&TOUR[TOUR.length-1][0]==='#ajx')TOUR.pop();if(location.hash!=='#entrada'){location.hash='#entrada';setTimeout(()=>tourIr(0),700)}else tourIr(0)}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-tour]');if(t){const v=t.dataset.tour;if(v==='sair'||+v>=TOUR.length)tourFim();else tourIr(+v);return}
   if(e.target.closest('[data-ajtour]')){e.preventDefault();tourIniciar()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('#tour.on'))tourFim()});
@@ -7965,7 +7965,9 @@ document.addEventListener('submit',async e=>{const f=e.target;
 });
 
 /* botão de ajuda flutuante (em todas as telas) */
-function ajxMontar(){if(document.getElementById('ajx'))return;const b=document.createElement('button');b.id='ajx';b.type='button';b.setAttribute('aria-label','Ajuda e sugestões');b.title='Ajuda desta tela e sugestões';b.innerHTML=ico('ajuda');document.body.appendChild(b);
+/* dentro do site quem dá a ajuda da tela é o robô CGB (cgb-robo.js), no mesmo canto; o botão só aparece se ele não estiver lá */
+function temRobo(){try{return window.parent!==window&&typeof window.parent.CGB_RESPONDER==='function'}catch(e){return false}}
+function ajxMontar(){if(document.getElementById('ajx')||temRobo())return;const b=document.createElement('button');b.id='ajx';b.type='button';b.setAttribute('aria-label','Ajuda e sugestões');b.title='Ajuda desta tela e sugestões';b.innerHTML=ico('ajuda');document.body.appendChild(b);
   b.onclick=()=>{const p=document.getElementById('ajxp');if(p&&p.classList.contains('on'))ajxFechar();else ajxAbrir()}}
 function ajxAbrir(form){let p=document.getElementById('ajxp');if(!p){p=document.createElement('div');p.id='ajxp';document.body.appendChild(p)}
   const id=(()=>{try{return pag().id}catch(e){return ''}})(),c=AJ.CTX[id];

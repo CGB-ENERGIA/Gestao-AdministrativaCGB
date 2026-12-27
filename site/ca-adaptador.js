@@ -6,6 +6,21 @@
 // 1) Antes da página montar, busca (de forma síncrona) os dados da área aberta: central.html?area=financeiro|patrimonio|atendimento|ti
 //    Os dados pessoais não ficam no arquivo do site; vêm do banco, só depois do login e só da área liberada.
 (() => {
+  // Quadro escondido do robô CGB (cgb-robo.js): só leitura. Aqui nada é gravado, nem no servidor nem no navegador.
+  let q = null; try { q = window.frameElement; } catch {}
+  if (!q || q.dataset.leitura !== "1") return;
+  const L = window.__CGB_LEITURA = { n: 0, t: Date.now(), negado: false }, f0 = window.fetch.bind(window);
+  window.fetch = (u, op) => {
+    const m = String((op && op.method) || (u && u.method) || "GET").toUpperCase();
+    if (m !== "GET" && m !== "HEAD") return Promise.reject(new Error("O robô só lê: nada é gravado."));
+    L.n++; return f0(u, op).finally(() => { L.n--; L.t = Date.now(); });
+  };
+  const abre = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (m, ...r) { if (!/^(GET|HEAD)$/i.test(m)) throw new Error("O robô só lê: nada é gravado."); return abre.call(this, m, ...r); };
+  navigator.sendBeacon = () => false;
+  ["setItem", "removeItem", "clear"].forEach(k => { Storage.prototype[k] = () => {}; });
+})();
+(() => {
   const emb = window.parent !== window;
   const pai = m => { try { if (emb) parent.postMessage(m, location.origin); } catch {} };
   const J = { "content-type": "application/json" };
@@ -66,6 +81,7 @@
     }
   } catch (e) { window.CA_ERRO = "Não foi possível carregar os dados desta área."; }
   if (window.CA_ERRO) {
+    if (window.__CGB_LEITURA) window.__CGB_LEITURA.negado = true;
     // sem dados a Central não monta: mostra o aviso no lugar dela
     window.CA_CARGA = null;
     document.addEventListener("DOMContentLoaded", () => {

@@ -3225,7 +3225,7 @@ window.addEventListener("message", e => {
   if (e.origin !== location.origin) return;
   const m = e.data || {};
   if (m.tipo === "sessao") { location.reload(); return; }
-  if (m.tipo === "view" && m.view !== ctVista) {         // a pessoa navegou dentro do módulo (ex.: abriu um candidato): o menu acompanha
+  if (m.tipo === "view" && m.view !== ctVista && ctFrame() && e.source === ctFrame().contentWindow) {         // a pessoa navegou dentro do módulo (ex.: abriu um candidato): o menu acompanha
     ctVista = m.view; const t = CT_TAB[m.view];
     if (t && state.user && moduloAtual() === "contratacoes" && state.tab !== t && state.tab.startsWith("ct:")) { state.tab = t; render(); }
   }
@@ -5725,6 +5725,7 @@ async function iniciar() {
 }
 iniciar();
 </script>
+<script src="cgb-robo.js"></script>
 
 
 </body></html>

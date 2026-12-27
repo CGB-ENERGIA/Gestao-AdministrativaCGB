@@ -4,6 +4,21 @@
 // Este arquivo implementa esses mesmos nomes por cima da nossa API (/api/ct-docs, /api/ct-arquivos, /api/ct-nomes, /api/eu),
 // para o código do módulo rodar sem mudanças grandes. Quem pode ler ou gravar o quê é decidido no servidor, não aqui.
 (() => {
+  // Quadro escondido do robô CGB (cgb-robo.js): só leitura. Aqui nada é gravado, nem no servidor nem no navegador.
+  let q = null; try { q = window.frameElement; } catch {}
+  if (!q || q.dataset.leitura !== "1") return;
+  const L = window.__CGB_LEITURA = { n: 0, t: Date.now(), negado: false }, f0 = window.fetch.bind(window);
+  window.fetch = (u, op) => {
+    const m = String((op && op.method) || (u && u.method) || "GET").toUpperCase();
+    if (m !== "GET" && m !== "HEAD") return Promise.reject(new Error("O robô só lê: nada é gravado."));
+    L.n++; return f0(u, op).finally(() => { L.n--; L.t = Date.now(); });
+  };
+  const abre = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (m, ...r) { if (!/^(GET|HEAD)$/i.test(m)) throw new Error("O robô só lê: nada é gravado."); return abre.call(this, m, ...r); };
+  navigator.sendBeacon = () => false;
+  ["setItem", "removeItem", "clear"].forEach(k => { Storage.prototype[k] = () => {}; });
+})();
+(() => {
   const emb = window.parent !== window;           // dentro do site principal (iframe) ou aberto sozinho
   const pai = m => { try { if (emb) parent.postMessage(m, location.origin); } catch {} };
   const J = { "content-type": "application/json" };
