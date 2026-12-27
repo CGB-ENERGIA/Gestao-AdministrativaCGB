@@ -152,7 +152,7 @@
   async function pronto(mod, f) {
     for (let i = 0; i < 300; i++) {
       await espera(200); const w = f.contentWindow; let x = null;
-      try { if (w.document.readyState !== "complete" || !w.__CGB_LEITURA) continue; if (w.__CGB_LEITURA.negado) erro("O ambiente " + nmMod(mod) + " não está liberado para o seu usuário."); x = w.__CGB_LEITURA; if (x.n || Date.now() - x.t < 900) continue; if (mod === "contratacoes" ? w.eval("state.pronto.a&&state.pronto.f&&state.pronto.v") : w.eval("typeof PAGS==='function'&&!" + (mod === "custos" ? "CUS.carregando" : mod === "financeiro" ? "EQP.carregando" : "false"))) return w; } catch (e) { if (e.consulta) throw e; }
+      try { if (w.document.readyState !== "complete" || !w.__CGB_LEITURA) continue; if (w.__CA_FALHA) erro("Não consegui carregar os dados mais novos de " + nmMod(mod) + ". Tente de novo em instantes."); if (w.__CGB_LEITURA.negado) erro("O ambiente " + nmMod(mod) + " não está liberado para o seu usuário."); x = w.__CGB_LEITURA; if (x.n || Date.now() - x.t < 900) continue; if (mod === "contratacoes" ? w.eval("state.pronto.a&&state.pronto.f&&state.pronto.v") : w.__CA_PRONTA === true && w.eval("typeof PAGS==='function'&&!" + (mod === "custos" ? "CUS.carregando" : mod === "financeiro" ? "EQP.carregando" : "false"))) { if (mod === "custos" && w.eval("CUS.erro")) erro("Não consegui carregar os dados mais novos de Custos. Tente de novo em instantes."); return w; } } catch (e) { if (e.consulta) throw e; }
     }
     erro("Os dados de " + nmMod(mod) + " demoraram para carregar. Tente de novo em instantes.");
   }
@@ -538,7 +538,8 @@
   const ideias = () => { const E1 = EXEMPLOS.filter(x => tem(x[0])).map(x => x[1]).slice(0, 4); return E1.concat("Quais ambientes eu tenho?"); };
   const FAZ = { hosp: q => rGasto(q, "hosp"), alim: q => rGasto(q, "alim"), loc: rLoc, aloj: rAloj, eqp: rEqp, custos: rCustos, patrimonio: rPat, atendimento: rFc, ti: rTi, contratacoes: rCt, medidas: rMedidas, usuarios: rUsu, horas: async () => rHoras() };
   /* a própria tela avisa quando os números estão em conferência; a resposta avisa junto */
-  const manut = a => { const f = QUADROS[a]; if (!/^(custos|patrimonio)$/.test(a) || !f) return ""; try { return /em manuten[çc][ãa]o/i.test(f.f.contentDocument.body.innerText) ? "\n\n**Atenção:** o ambiente " + nmMod(a) + " está em manutenção, com números em conferência." : ""; } catch { return ""; } };
+  const DONO1 = { hosp: "financeiro", alim: "financeiro", loc: "financeiro", aloj: "financeiro", eqp: "financeiro" };
+  const manut = a => { const f = QUADROS[a] || QUADROS[DONO1[a]]; if (!f) return ""; if (DONO1[a] || a === "financeiro") { try { const D = E(f.f.contentWindow, "()=>[DIAG.hl,DIAG.imv,DIAG.link,/incompleto/.test(DIAG.alim)].filter(Boolean)"); return D.length ? "\n\n**Atenção:** parte dos dados não carregou; o número pode estar incompleto. Tente de novo em instantes." : ""; } catch { return ""; } } if (!/^(custos|patrimonio)$/.test(a)) return ""; try { return /em manuten[çc][ãa]o/i.test(f.f.contentDocument.body.innerText) ? "\n\n**Atenção:** o ambiente " + nmMod(a) + " está em manutenção, com números em conferência." : ""; } catch { return ""; } };
   let antes = null;
   /* ---------- "Ajuda desta tela": o que era o botão "?" da Central agora é resposta do robô ---------- */
   const naCentral = () => { const w = !state.hub && ehCentral(moduloAtual()) && caFrame() && caFrame().contentWindow; try { return w && w.document.readyState === "complete" && w.eval("typeof AJ==='object'&&typeof pag==='function'") ? w : null; } catch { return null; } };
@@ -592,9 +593,9 @@
   async function perguntar(t) {
     t = String(t || "").trim(); if (!t || ocupado) return; corpo.querySelectorAll(".ia-s").forEach(x => x.remove());
     campo.value = ""; campo.style.height = ""; corpo.appendChild(el('<div class="ia-e">' + esc2(t) + "</div>")); corpo.scrollTop = corpo.scrollHeight;
-    const eu = vez; trava(true); const f = poe(el('<div class="ia-f anda" role="status">Buscando nos dados do site</div>')); await espera(60); let r, x;
+    const eu = vez; trava(true); const f = poe(el('<div class="ia-f anda" role="status">Buscando nos dados do site</div>')); await espera(60); let r, x; const dem = setTimeout(() => { f.textContent = "Carregando os dados mais novos. A primeira pergunta pode levar uns 20 segundos."; }, 3000);
     try { r = await responder(t); } catch (e) { if (!e.consulta) console.error("cgb", e); x = e.consulta ? e.message : "Não consegui responder agora. Tente de novo em instantes."; }
-    if (eu !== vez) return; f.remove(); const a = poe(el('<div class="' + (x ? "ia-x" : "ia-r") + '">' + (x ? esc2(x) : texto(r.texto)) + "</div>")); if (r && r.opcoes) botoes(r.opcoes);
+    clearTimeout(dem); if (eu !== vez) return; f.remove(); const a = poe(el('<div class="' + (x ? "ia-x" : "ia-r") + '">' + (x ? esc2(x) : texto(r.texto)) + "</div>")); if (r && r.opcoes) botoes(r.opcoes);
     corpo.scrollTop = Math.max(0, a.offsetTop - corpo.offsetTop - 70); /* resposta comprida: mostra do começo */
     trava(false); if (!matchMedia("(max-width:600px)").matches && !pn.hidden) campo.focus({ preventScroll: true });
   }

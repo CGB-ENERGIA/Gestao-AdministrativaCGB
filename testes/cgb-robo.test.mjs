@@ -39,3 +39,12 @@ test("botão de ajuda da Central some só quando o robô está na página de for
   const s = ler("central.html"), f = s.match(/function temRobo\(\)\{.*?\n/)[0]; const roda = w => vm.runInNewContext(f + "temRobo()", { window: w });
   const so = {}; so.parent = so; assert.equal(roda(so), false); assert.equal(roda({ parent: {} }), false); assert.equal(roda({ parent: { CGB_RESPONDER() {} } }), true);
 });
+test("só responde depois que todos os envios guardados carregaram", async () => {
+  const s = ler("cgb-robo.js"), f = s.slice(s.indexOf("async function pronto("), s.indexOf("/* roda a conta dentro")), erro = m => { throw Object.assign(new Error(m), { consulta: true }); };
+  const roda = (w, passo) => { let i = 0; const cx = { Date, espera: async () => { passo(++i, w); }, erro, nmMod: m => m }; return vm.runInNewContext(f + ";pronto('financeiro',{contentWindow:w})", Object.assign(cx, { w })).then(() => i); };
+  const nova = () => ({ document: { readyState: "complete" }, __CGB_LEITURA: { n: 0, t: 0 }, __CA_PRONTA: false, eval: () => true });
+  assert.equal(await roda(nova(), (i, w) => { if (i === 20) w.__CA_PRONTA = true; }), 20); /* pausa sem pedidos não engana */
+  await assert.rejects(roda(nova(), () => {}), /demoraram/);
+  await assert.rejects(roda(nova(), (i, w) => { w.__CA_FALHA = w.__CA_PRONTA = true; }), /mais novos/);
+  assert.match(ler("central.html"), /function caParcial\(on\)\{window\.__CA_PRONTA=!on;/);
+});

@@ -9446,7 +9446,8 @@ $('pmCopiar').onclick=async()=>{if(!PNG)return;try{await navigator.clipboard.wri
 try{if(localStorage.getItem('central.modo')==='alim')usar('alim')}catch(e){}
 render();
 /* Enquanto os lançamentos e as bases enviadas não chegam, os totais ainda não valem: a área de dados fica escondida com um aviso */
-function caParcial(on){if(on&&AREA&&AREA.id!=='financeiro')return;document.body.classList.toggle('ca-parcial',on);
+/* __CA_PRONTA: todos os envios guardados já entraram na conta; o robô CGB só responde depois disso */
+function caParcial(on){window.__CA_PRONTA=!on;if(on&&AREA&&AREA.id!=='financeiro')return;document.body.classList.toggle('ca-parcial',on);
   let a=document.getElementById('ca-parcial');if(on&&!a){a=document.createElement('div');a.id='ca-parcial';a.setAttribute('role','status');a.textContent='Carregando os lançamentos salvos. Os totais aparecem assim que terminar.';$('main').before(a);
     const st=document.createElement('style');st.textContent='body.ca-parcial #main{visibility:hidden;height:60vh;overflow:hidden}#ca-parcial{padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);font-weight:600;margin-bottom:12px}';document.head.appendChild(st);
     setTimeout(()=>{if(document.body.classList.contains('ca-parcial')){document.body.classList.remove('ca-parcial');const x=document.getElementById('ca-parcial');if(x)x.textContent='Os lançamentos salvos ainda estão carregando: os totais abaixo estão incompletos.'}},45000)}
@@ -9473,7 +9474,7 @@ async function caPartes(pre,n){const out=[];for(let i=0;i<n;i+=8)out.push(...awa
   try{if(await hlCarregar(db))mud=true}catch(e){}
   try{if(await carregarAlim())mud=true}catch(e){}
   try{if(await carregarBases())mud=true}catch(e){}
-  caParcial(false);render();const _pr=[DIAG.hl,DIAG.imv,DIAG.link].filter(Boolean);if(_pr.length)toast('Atenção: '+_pr[0]+'. Veja Banco de atualizações.');else if(mud)toast('Dados salvos carregados.')}catch(e){caParcial(false);DIAG.hl=DIAG.hl||'falha ao carregar dados salvos ('+(e.message||e)+')';try{toast('Atenção: '+DIAG.hl)}catch(x){}}})();
+  caParcial(false);render();const _pr=[DIAG.hl,DIAG.imv,DIAG.link].filter(Boolean);if(_pr.length)toast('Atenção: '+_pr[0]+'. Veja Banco de atualizações.');else if(mud)toast('Dados salvos carregados.')}catch(e){window.__CA_FALHA=true;caParcial(false);DIAG.hl=DIAG.hl||'falha ao carregar dados salvos ('+(e.message||e)+')';try{toast('Atenção: '+DIAG.hl)}catch(x){}}})();
 </script>
 <style id="registro-quem-css">
 .rq-l{display:block;margin-top:3px;font-size:11.5px;color:var(--muted,#6b6b76);line-height:1.35}
