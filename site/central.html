@@ -5341,10 +5341,10 @@ const FC_GRP=[{g:'NOVA',t:'Pendente resposta',c:'ver',ic:'!',d:'O colaborador es
 const FC_SIT=[
   {k:'NOVA',g:'NOVA',t:'Aguardando a nossa resposta',c:'ver',d:'Chegou e ainda não foi respondida.',o:'Responda ou passe para Verificando resposta.'},
   {k:'VERIFICANDO',g:'AND',t:'Verificando resposta',c:'par',d:'Estamos conferindo a informação (DP, outra área, documento).',o:'Responda assim que tiver o retorno.'},
-  {k:'AGUARDANDO',g:'AND',t:'Aguardando resposta do colaborador',c:'teal',d:'Já respondemos e pedimos retorno, documento ou confirmação.',o:'Sem retorno em 7 dias: finalize por falta de resposta.'},
+  {k:'AGUARDANDO',g:'AND',t:'Aguardando resposta do colaborador',c:'teal',d:'Já respondemos e pedimos retorno, documento ou confirmação.',o:'Sem retorno em 10 dias, o sistema finaliza sozinho.'},
   {k:'RESOLVIDO',g:'FIM',t:'Resolvida',c:'ate',d:'A dúvida foi respondida ou o pedido foi atendido.',o:'Nada a fazer.'},
   {k:'SEM_RESPOSTA',g:'FIM',t:'Finalizada por falta de resposta',c:'nd',d:'Pedimos retorno e o colaborador não respondeu no prazo.',o:'Se ele voltar, abra um novo atendimento.'}];
-const FC_SITK=Object.fromEntries(FC_SIT.map(x=>[x.k,x])),FC_AGUARDA_DIAS=7;
+const FC_SITK=Object.fromEntries(FC_SIT.map(x=>[x.k,x])),FC_AGUARDA_DIAS=10;
 const fcNormSt=st=>({ANDAMENTO:'VERIFICANDO',VERIFICAR:'VERIFICANDO'})[st]||st;   // situações antigas
 const fcGrupo=st=>(FC_SITK[fcNormSt(st)]||{}).g||'AND';
 const fcAberto=st=>fcGrupo(st)!=='FIM';
@@ -5401,11 +5401,11 @@ const fcsVoltou=s=>{const m=fcsMsgs(s);return m.length>0&&m[m.length-1].de==='c'
 function fcsNoPainel(s){fcAplica({id:'W'+s.prot,d:s.d,nm:s.nm,mat:s.chapa,b:s.b,fn:s.fn,as:s.as,q:s.q,res:(fcsUltA(s)||{}).t||'',st:{NOVA:'NOVA',ANDAMENTO:'VERIFICANDO',RESOLVIDO:'AGUARDANDO',ENCERRADO:'RESOLVIDO',SEM_RESPOSTA:'SEM_RESPOSTA'}[s.st]||'VERIFICANDO',org:'site',prot:s.prot,rs:s.rs||s.resp_por||'',se:new Date(fcsDesde(s)).toISOString()})}
 async function fcsCarregar(db){try{const s=await db.collection('fc_sol').get();const docs=s.docs||s;FC_SOL=(docs||[]).map(d=>d.data?d.data():d).filter(v=>v&&v.prot);FCS_OK=true;fcCfgCarrega();
   FC_SOL.sort((a,b)=>String(b.criado).localeCompare(String(a.criado)));FC_SOL.forEach(fcsNoPainel);return FC_SOL.length>0}catch(e){return false}}
-async function fcsGrava(prot,nova,st,por){let base=FC_SOL.find(x=>x.prot===prot)||{};
+async function fcsGrava(prot,nova,st,por,extra){let base=FC_SOL.find(x=>x.prot===prot)||{};
   if(fcPode()){try{const x=await DBX.doc('fc_sol/'+prot).get();const d=x&&x.data?x.data():null;if(d&&d.prot)base=d}catch(e){}}
   const s=Object.assign({},base),agora=new Date().toISOString(),msgs=fcsMsgs(base).slice();
   if(nova){msgs.push(Object.assign({de:'a',t:nova,em:agora},por?{por}:{}));s.res=nova;s.resp_em=agora;if(por)s.resp_por=por}
-  s.msgs=msgs;if(base.st!==st||nova)s.se=agora;s.st=st;
+  s.msgs=msgs;if(base.st!==st||nova)s.se=agora;s.st=st;Object.assign(s,extra||{});
   const i=FC_SOL.findIndex(x=>x.prot===prot);if(i>=0)FC_SOL[i]=s;else FC_SOL.unshift(s);fcsNoPainel(s);
   if(!fcPode())return ['teste',s];try{await DBX.doc('fc_sol/'+prot).set(s);return ['ok',s]}catch(x){toast('Não foi possível salvar ('+(x.message||x.code)+').');return ['erro',s]}}
 const FCS_CSS='<style>.fcs-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.fcs-k>div{background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:12px;padding:12px 14px}.fcs-k b{display:block;font-size:26px;line-height:1.1}.fcs-k span{font-size:12px;color:var(--muted,#666)}'+
@@ -5428,15 +5428,16 @@ PG['fc-site']=()=>{
     h+='<div class="panel fcs-ed"><div class="phd"><h3>'+esc(s.prot)+' '+fcsPill(s.st)+'</h3><small>enviada em '+esc(fcsData(s.criado))+(s.resp_em?' · respondida em '+esc(fcsData(s.resp_em))+(s.resp_por?' por '+esc(s.resp_por):''):'')+'</small></div>'+
       '<dl><dt>Colaborador</dt><dd><b>'+esc(s.nm)+'</b></dd><dt>Chapa · base</dt><dd>'+esc(s.chapa)+' · '+esc(fcb(s.b)||s.b||'–')+'</dd><dt>Função</dt><dd>'+esc(s.fn||'–')+'</dd>'+
       '<dt>Telefone</dt><dd>'+(tel?esc(s.tel)+' · <a href="tel:'+tel+'">ligar</a> · <a href="https://wa.me/'+wa+'" target="_blank" rel="noopener">WhatsApp</a>':'não informou')+'</dd>'+
-      '<dt>Assunto</dt><dd><span class="tagi">'+esc(s.as)+'</span></dd></dl>'+
+      '<dt>Assunto</dt><dd><span class="tagi">'+esc(s.as)+'</span></dd>'+(s.canal==='whatsapp'?'<dt>Resolvido por</dt><dd><b>WhatsApp</b>'+(s.resp_por?' · '+esc(s.resp_por):'')+(s.wa_em?' · '+esc(fcsData(s.wa_em)):'')+'</dd><dt>Como foi resolvido</dt><dd>'+esc(s.obs||'–')+'</dd>':'')+'</dl>'+
       '<div class="fcs-cv"><div class="fcs-b c"><small>'+esc(s.nm.split(' ')[0])+' · '+esc(fcsData(s.criado))+'</small>'+esc(s.q)+'</div>'+
         fcsMsgs(s).map((m,i)=>'<div class="fcs-b '+(m.de==='c'?'c':'a')+'"><small>'+(m.de==='c'?esc(s.nm.split(' ')[0]):'Atendimento'+(m.por?' ('+esc(m.por)+')':''))+' · '+esc(fcsData(m.em))+'</small>'+esc(m.t)+
           (m.de==='a'?'<span class="fcs-vis">'+(fcsVisto(s,m)?'✓ visto pelo colaborador em '+esc(fcsData(s.visto_em)):'ainda não visto'+(fcPode()?' · <button type="button" data-fcsapaga="'+i+'" data-em="'+esc(m.em)+'">Apagar</button> · <button type="button" data-fcsapaga="'+i+'" data-em="'+esc(m.em)+'" data-corrige>Corrigir</button>':''))+'</span>':'')+'</div>').join('')+'</div>'+
       '<label><small>'+(fcsUltA(s)?'Nova resposta (deixe em branco para só mudar a situação)':'Resposta para o colaborador (ele vê ao consultar o protocolo)')+'</small><textarea data-fcs="nova" placeholder="Escreva a resposta ou a orientação">'+esc(s.nova||'')+'</textarea></label>'+
       '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-top:10px"><label style="min-width:200px"><small>Situação</small><select data-fcs="st">'+Object.entries(FCS_ST).map(([k,v])=>'<option value="'+k+'"'+(s.st===k?' selected':'')+'>'+v[0]+'</option>').join('')+'</select></label>'+
       '<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" data-fcs="faq"'+(s._faq?' checked':'')+' style="width:auto"> Virar dúvida frequente (pergunta + resposta)</label></div>'+
+      (s._wa&&fcPode()?'<label style="display:block;margin-top:12px"><small>Como foi resolvido pelo WhatsApp (só o Atendimento vê)</small><textarea data-fcs="obs" style="min-height:80px" placeholder="Ex.: orientei a enviar o atestado ao DP">'+esc(s.obs||'')+'</textarea></label><button type="button" class="btn primary" data-fcsx="wasalva" style="margin-top:8px">Salvar como resolvido pelo WhatsApp</button>':'')+
       '<ul class="fcs-leg">'+Object.entries(FCS_ST).map(([k,v])=>'<li'+(s.st===k?' class="on"':'')+'>'+fcsPill(k)+'<span>'+esc(v[2])+'</span></li>').join('')+'</ul>'+
-      '<div class="aqbar">'+(fcPode()?'<button type="button" class="btn" data-fcsx="exclui" style="color:var(--crit,#b3261e)">Excluir</button>':'')+'<span class="aqtot"></span><button type="button" class="btn" data-fcsx="cancela">Voltar</button>'+(fcPode()?(!['ENCERRADO','SEM_RESPOSTA'].includes(s.st)?'<button type="button" class="btn" data-fcsx="semresp" title="'+esc(FCS_ST.SEM_RESPOSTA[2])+'">Finalizar por falta de resposta</button><button type="button" class="btn" data-fcsx="encerra" title="'+esc(FCS_ST.ENCERRADO[2])+'">Finalizar · resolvida</button>':'')+'<button type="button" class="btn primary" data-fcsx="salva">Salvar resposta</button>':'')+'</div></div>';
+      '<div class="aqbar">'+(fcPode()?'<button type="button" class="btn" data-fcsx="exclui" style="color:var(--crit,#b3261e)">Excluir</button>':'')+'<span class="aqtot"></span><button type="button" class="btn" data-fcsx="cancela">Voltar</button>'+(fcPode()?(!['ENCERRADO','SEM_RESPOSTA'].includes(s.st)?'<button type="button" class="btn" data-fcsx="wa">Resolvido pelo WhatsApp</button><button type="button" class="btn" data-fcsx="semresp" title="'+esc(FCS_ST.SEM_RESPOSTA[2])+'">Finalizar por falta de resposta</button><button type="button" class="btn" data-fcsx="encerra" title="'+esc(FCS_ST.ENCERRADO[2])+'">Finalizar · resolvida</button>':'')+'<button type="button" class="btn primary" data-fcsx="salva">Salvar resposta</button>':'')+'</div></div>';
   }
   h+='<div class="fcs-k"><div><span>Pendente resposta</span><b>'+N(nv.length)+'</b><span>esperam a nossa resposta</span></div><div><span>Pendente informação</span><b>'+N(an.length+rs.length)+'</b><span>'+N(an.length)+' verificando · '+N(rs.length)+' aguardando o colaborador'+(velhas.length?' ('+N(velhas.length)+' há '+FC_AGUARDA_DIAS+'+ dias)':'')+'</span></div><div><span>Resolvidos</span><b>'+N(en.length+sr.length)+'</b><span>'+N(en.length)+' resolvidas · '+N(sr.length)+' por falta de resposta</span></div><div><span>Tempo médio</span><b>'+(med==null?'–':med<1?nf0.format(Math.max(1,Math.round(med*24)))+' h':nf1.format(med)+' d')+'</b><span>até responder</span></div></div>';
   const F=[['abertas','Precisam de ação',nv.length+an.length],['NOVA','Pendente resposta',nv.length],['ANDAMENTO','Pendente informação · verificando',an.length],['RESOLVIDO','Pendente informação · aguardando o colaborador',rs.length],['ENCERRADO','Resolvidas',en.length],['SEM_RESPOSTA','Por falta de resposta',sr.length],['todas','Todas',FC_SOL.length]];
@@ -5474,6 +5475,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-fcsf
     try{const x=await DBX.doc('fc_sol/'+b.dataset.fcsabre).get();const d=x&&x.data?x.data():null;if(d&&d.prot){s=d;const k=FC_SOL.findIndex(y=>y.prot===d.prot);if(k>=0)FC_SOL[k]=d;fcsNoPainel(d)}}catch(x){}
     if(s){FCS_ED=Object.assign({},s);if(FCS_ED.st==='NOVA'&&fcPode())FCS_ED.st='ANDAMENTO';render();scrollTo({top:0})}return}
   if(b.dataset.fcsx==='cancela'){FCS_ED=null;render();return}
+  if(b.dataset.fcsx==='wa'&&FCS_ED){FCS_ED._wa=!FCS_ED._wa;render();const c=document.querySelector('[data-fcs="obs"]');c&&c.focus();return}
+  if(b.dataset.fcsx==='wasalva'&&FCS_ED){const obs=(FCS_ED.obs||'').trim();if(!obs){toast('Escreva como foi resolvido.');const c=document.querySelector('[data-fcs="obs"]');c&&c.focus();return}
+    const A=window.CA_ACESSO||{};const [r]=await fcsGrava(FCS_ED.prot,'','ENCERRADO',A.nome||'',{canal:'whatsapp',obs,wa_em:new Date().toISOString(),resp_por:A.nome||''});FCS_ED=null;toast(r==='ok'?'Salvo como resolvido pelo WhatsApp.':'Ficou só nesta tela.');render();return}
   if(b.dataset.fcsx==='exclui'&&FCS_ED){const pr=FCS_ED.prot;if(!confirm('Excluir o protocolo '+pr+'? Ele some da Central, do painel e da consulta do colaborador. Não dá para desfazer.'))return;
     try{if(fcPode())await DBX.doc('fc_sol/'+pr).delete();FC_SOL=FC_SOL.filter(x=>x.prot!==pr);fcAplica({id:'W'+pr,del:true});FCS_ED=null;toast('Protocolo '+pr+' excluído.');render()}
     catch(x){toast('Não foi possível excluir ('+(x.message||x.code)+').')}return}

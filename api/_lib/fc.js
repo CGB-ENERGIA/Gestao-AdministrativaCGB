@@ -17,4 +17,23 @@ export const FC_FAQ_PADRAO = [
   { id: "p10", as: "OUTRAS DÚVIDAS", p: "Abri uma solicitação. Como acompanho a resposta?", r: "Use a opção Acompanhar e informe o número do protocolo e a sua chapa. A resposta do Atendimento aparece ali." }
 ].map(x => ({ ...x, pub: true }));
 
+// Sem retorno do colaborador: depois da resposta (situação RESOLVIDO = aguardando o colaborador), fecha em 10 dias.
+export const FC_DIAS_SEM_RETORNO = 10;
+export function vencidoSemRetorno(s, agora = Date.now()) {
+  if (!s || s.st !== "RESOLVIDO") return false;
+  const msgs = Array.isArray(s.msgs) ? s.msgs : [];
+  if (msgs.length && msgs[msgs.length - 1].de === "c") return false;
+  const t = [s.se, s.resp_em, ...msgs.map(m => m.em)].map(x => Date.parse(x)).filter(x => !isNaN(x));
+  return t.length > 0 && agora - Math.max(...t) >= FC_DIAS_SEM_RETORNO * 864e5;
+}
+// Roda quando alguém consulta (colaborador ou Central); não precisa de agendador. Só grava se ninguém mexeu no meio.
+export async function encerrarParados(consulta) {
+  const linhas = await consulta("select id, dados, atualizado_em::text as v from ca_docs where colecao = 'fc_sol' and dados->>'st' = 'RESOLVIDO'");
+  for (const l of linhas) {
+    if (!vencidoSemRetorno(l.dados)) continue;
+    const novo = { ...l.dados, st: "SEM_RESPOSTA", se: new Date().toISOString(), auto: true };
+    await consulta("update ca_docs set dados = $2::jsonb, atualizado_em = now() where colecao = 'fc_sol' and id = $1 and atualizado_em::text = $3", [l.id, JSON.stringify(novo), l.v]);
+  }
+}
+
 export const FC_ST = ["NOVA", "ANDAMENTO", "RESOLVIDO", "ENCERRADO", "SEM_RESPOSTA"];  // ENCERRADO: o Atendimento fechou; o colaborador não responde mais nesse protocolo

@@ -9,7 +9,7 @@
 import { createHash, randomInt } from "node:crypto";
 import { consulta, rota, ok, erro } from "./_lib/db.js";
 import { lerJSON, ipDe } from "./_lib/auth.js";
-import { FC_ASSUNTOS, FC_FAQ_PADRAO } from "./_lib/fc.js";
+import { FC_ASSUNTOS, FC_FAQ_PADRAO, encerrarParados } from "./_lib/fc.js";
 
 const MAX_ABRIR_HORA = 5;      // pedidos por hora vindos do mesmo aparelho/rede
 const MAX_ABERTOS_CHAPA = 5;   // pedidos ainda não resolvidos por chapa
@@ -63,6 +63,7 @@ export const GET = rota(async () => {
 export const POST = rota(async request => {
   const c = await lerJSON(request); if (!c) return erro("Dados inválidos.", 400);
   const chapa = limpa(c.chapa, 10);
+  if (c.acao !== "chapa") await encerrarParados(consulta).catch(() => {});
 
   if (c.acao === "chapa") {
     if (!chapaOk(chapa)) return erro("A chapa tem só números.", 400);
@@ -104,7 +105,7 @@ export const POST = rota(async request => {
     if (!s || s.chapa !== chapa) return erro("Não encontramos esse protocolo para essa chapa.", 404);
     // marca que o colaborador viu (a partir daí a atendente não apaga mais as respostas já vistas)
     await consulta("update ca_docs set dados = jsonb_set(dados, '{visto_em}', to_jsonb($2::text)) where colecao = 'fc_sol' and id = $1", [prot, new Date().toISOString()]);
-    return ok({ protocolo: s.prot, assunto: s.as, mensagem: s.q, situacao: s.st, aberto: s.criado, resposta: s.res || "", respondido: s.resp_em || "", conversa: conversa(s) });
+    return ok({ protocolo: s.prot, canal: s.canal || "", assunto: s.as, mensagem: s.q, situacao: s.st, aberto: s.criado, resposta: s.res || "", respondido: s.resp_em || "", conversa: conversa(s) });
   }
 
   if (c.acao === "responder") {

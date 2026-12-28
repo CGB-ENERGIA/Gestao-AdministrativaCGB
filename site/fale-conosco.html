@@ -261,7 +261,7 @@ function desenhaConv(r){
   $('res').innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">'+esc(r.protocolo)+'</h2><span class="pill p-'+esc(r.situacao)+'">'+esc(ST[r.situacao]||r.situacao)+'</span></div>'+
     '<p class="sub" style="margin:4px 0 0">'+esc(r.assunto)+'</p>'+
     '<div class="conv">'+conv.map(m=>'<div class="bal '+(m.de==='voce'?'voce':'atendimento')+'"><small>'+(m.de==='voce'?'Você':'Atendimento')+'</small>'+esc(m.texto)+(m.em?'<span class="q">'+esc(data(m.em))+'</span>':'')+'</div>').join('')+
-    (ultimo.de==='voce'?'<div class="esp">'+(r.situacao==='ANDAMENTO'?'O Atendimento está tratando a sua mensagem.':'Aguardando a resposta do Atendimento.')+'</div>':'')+'</div>'+
+    (r.canal==='whatsapp'?'<div class="esp">Atendido pelo WhatsApp.</div>':ultimo.de==='voce'?'<div class="esp">'+(r.situacao==='ANDAMENTO'?'O Atendimento está tratando a sua mensagem.':'Aguardando a resposta do Atendimento.')+'</div>':'')+'</div>'+
     (r.situacao==='ENCERRADO'||r.situacao==='SEM_RESPOSTA'?'<div class="resp-f"><p class="aviso" style="margin:0">'+(r.situacao==='SEM_RESPOSTA'?'Este atendimento foi finalizado porque não recebemos o seu retorno.':'Este atendimento foi finalizado pelo Atendimento.')+' Se ainda precisar de ajuda, <a href="#abrir" data-ir="abrir" style="color:var(--accent);font-weight:700">faça uma nova pergunta</a>.</p></div>':
     '<form class="resp-f" id="f-resp" novalidate><label for="r-msg">'+(ultimo.de==='voce'?'Quer acrescentar algo?':'Ainda tem dúvida sobre isso? Responda aqui')+'</label>'+
     '<textarea id="r-msg" maxlength="2000" placeholder="Escreva a sua mensagem"></textarea><div class="erro" id="e-resp" hidden></div>'+

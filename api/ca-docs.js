@@ -13,6 +13,7 @@ import { colecaoValida, podeLer, erroGravar, temCentral, areaDaColecao } from ".
 import { auditar } from "./_lib/auditoria.js";
 import { mesmoConteudo } from "./_lib/ct.js";
 import { msgsDe } from "./fc-publico.js";
+import { encerrarParados } from "./_lib/fc.js";
 import { decide, negado, MSG_NEGADO } from "./_lib/permissoes.js";
 
 const MAX_DOC = 3_500_000;
@@ -43,6 +44,7 @@ export const GET = rota(comLogin(async (_req, q, u) => {
   }
   const col = q.get("col");
   if (!colecaoValida(col)) return erro("Coleção inválida.", 400);
+  if (col === "fc_sol") await encerrarParados(consulta).catch(() => {});
   if (!podeLer(u, col)) return erro("Seu acesso não inclui esta área.", 403);
   if (q.get("quem") !== null || q.get("hist") !== null) return registro(u, col, q);
   const id = q.get("id");
